@@ -469,6 +469,7 @@ function renderSpread() {
       <p>${esc(t('credits.fanProject'))}</p>
       <p>${esc(t('credits.textures'))}</p>
       <p>${esc(t('credits.simulation'))}</p>
+      <a class="repo-link" href="https://github.com/owenisas/bx-bench" target="_blank" rel="noopener noreferrer">${esc(t('credits.source'))}</a>
       ${getLang() === 'zh-Hant' ? `<section lang="yue-Hant-HK" aria-label="廣東話">
         <h3>廣東話</h3>
         <p>${esc(t('credits.cantonese'))}</p>

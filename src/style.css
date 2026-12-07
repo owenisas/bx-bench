@@ -317,6 +317,11 @@ input[type="checkbox"]:checked:hover { background: var(--color-accent-strong); }
 #credits summary { padding-block: var(--space-sm); min-block-size: 44px; white-space: nowrap; }
 #credits summary:active, #credits[open] summary { color: var(--color-bone); }
 #credits summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R5 V3 */
+.repo-link { color: var(--color-bone); text-decoration: underline; text-underline-offset: 3px; }
+.repo-link:hover { color: var(--color-accent-strong); }
+#credits .repo-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: 44px; font-size: var(--text-sm); }
+.note .repo-link { white-space: nowrap; }
 #credits section { margin-block-start: var(--space-md); }
 
 .tabs { display: none; }

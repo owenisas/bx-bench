@@ -16,6 +16,10 @@ The simulator code is the author's work. The blade and underside textures in `pu
 
 BX Bench is an unofficial, free fan project. It is not affiliated with or endorsed by Takara Tomy or Hasbro. Simulation results are approximate and may differ from physical matches.
 
+## Licence
+
+The source code is MIT licensed (`LICENSE`). The textures, the colour and outline data taken from product photos, and the display font are third-party and are not covered; `NOTICE.md` lists each one.
+
 ## Run it
 
 ```bash

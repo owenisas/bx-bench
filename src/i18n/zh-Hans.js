@@ -6,6 +6,7 @@ export default {
     description: '在战斗陀螺 X 上自由更换十七种战刃、九种固锁和十四种轴心，并投入物理模拟的极限竞技场对战。',
     brand: 'BX Bench',
     disclaimer: '玩家自制模拟器，与 Takara Tomy、Hasbro 无关。',
+    repo: 'GitHub',
     stage: '竞技场三维视图。拖动可旋转视角。发射前，拖动陀螺可选择落点。',
     panels: '面板',
   },
@@ -143,6 +144,7 @@ export default {
   },
 
   credits: {
+    source: '源代码在 GitHub',
     title: '关于与素材来源',
     fanProject: 'BX Bench 是免费的非官方战斗陀螺 X 同好作品，与 Takara Tomy 或 Hasbro 无关，也未获得这两家公司的背书。',
     textures: '游戏内部分材质贴图源自 Takara Tomy 的商品图片，以及 Kyoganken（竞技玩具研究所）拍摄的照片。',

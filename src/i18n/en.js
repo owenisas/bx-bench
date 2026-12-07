@@ -7,6 +7,7 @@ export default {
     description: 'Swap seventeen blades, nine ratchets and fourteen bits on Beyblade X tops and launch them in a physically simulated Xtreme Stadium.',
     brand: 'BX Bench',
     disclaimer: 'Fan-made simulator. Not affiliated with Takara Tomy or Hasbro.',
+    repo: 'GitHub',
     stage: '3D view of the stadium. Drag to orbit. Before a launch, drag a top to choose where it lands.',
     panels: 'Panels',
   },
@@ -144,6 +145,7 @@ export default {
   },
 
   credits: {
+    source: 'Source code on GitHub',
     title: 'About & Credits',
     fanProject: 'BX Bench is an unofficial, free fan project. It is not affiliated with or endorsed by Takara Tomy or Hasbro.',
     textures: 'Some in-game textures are derived from Takara Tomy product images and photographs by Kyoganken (競技玩具研究所).',
