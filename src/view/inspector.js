@@ -77,7 +77,7 @@ function makeViewer(canvas) {
   function set(build, slot, changed) {
     if (mesh) { scene.remove(mesh); disposeBeyMesh(mesh); }
     spec = assembleBey(build);
-    mesh = buildBeyMesh(spec);
+    mesh = buildBeyMesh(spec, { layers: 72 });
     poseBey(mesh, 0, 0, 0, 0, 0, 1, 0, 0);
     scene.add(mesh);
     focus = slot;

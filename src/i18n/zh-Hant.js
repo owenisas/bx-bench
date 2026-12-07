@@ -147,9 +147,9 @@ export default {
   credits: {
     title: '關於與素材來源',
     fanProject: 'BX Bench 是免費的非官方戰鬥陀螺 X 同好作品，與 Takara Tomy 或 Hasbro 無關，也未獲兩家公司背書。',
-    textures: '公開原始碼版本採用無品牌圖案的 3D 模型，不含商品照片或以照片製作的貼圖。',
+    textures: '遊戲內部分材質貼圖取自 Takara Tomy 的商品圖片，以及 Kyoganken（競技玩具研究所）拍攝的照片。',
     simulation: '模擬結果僅供參考，可能與實體對戰不同。',
-    cantonese: 'BX Bench 係免費嘅非官方爆旋陀螺 X 玩家作品，同 Takara Tomy 或 Hasbro 冇關，亦唔係由佢哋認可。公開原始碼版本用無品牌圖案嘅 3D 模型，唔包含產品相或者由相片整出嚟嘅貼圖。模擬結果只供參考，同實物對戰可能有出入。',
+    cantonese: 'BX Bench 係免費嘅非官方爆旋陀螺 X 玩家作品，同 Takara Tomy 或 Hasbro 冇關，亦唔係由佢哋認可。遊戲入面部分貼圖取自 Takara Tomy 嘅產品圖片同 Kyoganken（競技玩具研究所）影嘅相。模擬結果只供參考，同實物對戰可能有出入。',
   },
 
   settings: {

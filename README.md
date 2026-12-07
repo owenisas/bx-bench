@@ -1,25 +1,259 @@
-# BX Bench
+# BX Bench: Beyblade X physics test bench
 
-BX Bench is an unofficial browser-based physics simulator for Beyblade X. Swap blades, ratchets and bits, set the launch speed and angle, then watch or replay a 3D battle. The solver models motion, collisions, rail dashes, bursts and part behavior such as Bullet Griffon splitting in two. Simulation results are approximate and do not predict tournament outcomes.
+Last updated: 2026-12-06
 
-## Run locally
+A browser simulator for Beyblade X tops in the BX-10 Xtreme Stadium. Each player picks one of seventeen blades (twelve Basic Line blades and five Unique Line blades: UX-19 Bullet Griffon splits in two during battle, UX-20 Glory Valkyrie has a sprung ring, UX-21 Hells Nether sets its ring high or low, Silver Wolf carries a free-turning ring, Wyvern Hover presses attackers down), nine ratchets and fourteen bits (1,806 builds), or starts from one of the seventeen stock combinations, sets launch speed, lean and landing spot, and launches. The battle is computed by a rigid-body solver, then played back in 3D with slow motion, a scrubbable timeline and the path each top took.
 
-Requires Node.js 22.12 or later and a WebGL 2 browser.
+Fan project. Not affiliated with Takara Tomy or Hasbro.
 
-```sh
-npm ci
+## Online
+
+Live at https://bx-bench.vercel.app. Loading: the 3D library is its own long-cached file (152 kB compressed), the app is 47 kB, languages other than English load when chosen, and each blade's three texture files (WebP) load only when that blade is on screen. `vercel.json` sets the cache rules. Measured from Hong Kong with an empty cache on 2026-12-06: 13 requests, 431 kB transferred, first paint at 1.1 s, everything loaded at 1.4 s.
+
+## Artwork and credits
+
+The simulator code is the author's work. The blade and underside textures in `public/blades/` and `public/faces/`, and the colour and outline data in `src/view/blade_strips.json` and `src/view/face_data.json`, are derived from Takara Tomy product images and from photographs by kyoganken (競技玩具研究所). They are third-party material, not offered under any licence here, and remain the property of their owners. If you are a rights holder and want something changed or removed, open an issue on this repository.
+
+BX Bench is an unofficial, free fan project. It is not affiliated with or endorsed by Takara Tomy or Hasbro. Simulation results are approximate and may differ from physical matches.
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
 npm run dev
 ```
 
-Open `http://localhost:5317`. On a narrow viewport, tap **Settings** to change the language or run number. The interface is available in English, Traditional Chinese, Simplified Chinese and Japanese.
+Then open http://localhost:5317/. Tests: `npm test`. Command-line battles: `node tools/run.mjs --p1 dranSword --p2 wizardArrow --n 20`, round robin of the stock tops: `node tools/matrix.mjs 20`.
 
-```sh
-npm test
-npm run build
+## Looking at parts
+
+Click a part in a player's deck to open the inspector. The left column lists every option for that slot, the middle shows the top in 3D taken apart (drag to turn; Top, Side and Under views; a switch puts it back together), and the right column gives the part's printed stats, its weight and size, and what fitting it would change on the build (weight, height, balance point, blade edge height, spin inertia). Pointing at an option, or moving to it with the arrow keys, previews it; clicking or pressing Enter fits it. The stats are the figures printed on Takara Tomy's product pages. They are for reading only; the physics does not use them, except that a bit's burst resistance sets its lock class.
+
+## How the tops and the stadium are drawn
+
+- **Blades** come from the top-view photo on each product page. `tools/modeling/bake_blades.py` flattens the photo and writes, per blade, a colour map, a height map, a normal map, a thumbnail, a 120-point contact outline (`src/sim/blade_outlines.js`, used by the physics) and a radial colour strip (`src/view/blade_strips.json`, used for the blur at speed). The 3D blade is a stack of thin layers cut by the height map. The height map has tiers: the metal's lower level carries the full outline (the blades that strike), an upper deck is set in 2 mm from every edge, the plastic sits lower and the chip stands proud; the photo's broad shading adds a gentle relief. One top view cannot give true heights, so the tiers are built from the outline, not measured. Where a ring really has two tiers with different outlines (Hells Nether), the lower one is its own piece. The layers face up only; a wall that follows the traced outline and a plain underside cut to the same silhouette close the blade from the side and from below. The height map is a guess from brightness and metal colour, not a scan: the outline and the artwork are right, the relief is approximate, and the underside carries no detail. A white blade on the white product backdrop (Glory Valkyrie) is cut out along its outermost sharp edge instead of by colour.
+- **Ratchets** come from their product photos too. Those are taken from about 30 degrees off the vertical, so `tools/modeling/bake_faces.py` first undoes the squash (a part with three or more equal sides is as wide as it is tall seen from straight above), then writes the flattened cut-out to `public/faces/` and its outline and main colour to `src/view/face_data.json`. The ratchet's body is that outline extruded in that colour, with the photo on its top face and on its underside (the real part is clear, so both faces show the same works), a collar where the bit passes through, the ring that seats in the blade and three hooks. The physics still collides the simpler lobed outline from the part data. There is no photo of a 5-80 on file; it uses the 5-60's, tinted.
+- **Undersides.** Glory Valkyrie's gold lower part and Bullet Griffon's main body carry kyoganken's straight-on photos of their undersides, and Glory Valkyrie's lower part takes its outline (for drawing and for collisions) from that photo. Hells Nether has no straight photo of its underside, so its base and carrier get modelled mouldings: a rim, a ring, three screws in bosses and the two lock lugs. A blade's underside shows its metal ring where the top view shows it, with a plain hub in the middle.
+- **Bits** are built from their dimensions in each part's own colour: tip profile, a gear of straight ribs running up a cone with the part's own tooth count, flange, fluted shaft and key.
+- **At speed** a top is drawn as closed pucks in the colours of its photo, so there is no hole through the middle of a spinning top from any angle. Bullet Griffon's main body gets its own puck under the Bullet.
+- **Stadium**: clear cover in the real one's cut-corner square, pale bowl, green toothed rail with its notch, and the three pockets under the cover coloured as in the manual's diagram (red Xtreme zone, yellow Over zones) with name and points printed on the floor. A pocket lights up when a top drops into it.
+- The textures in `public/blades/` and `public/faces/` are derived from Takara Tomy product images and from photographs by kyoganken (競技玩具研究所). They are third-party material, are not covered by any licence for this code, and belong to their owners. See "Artwork and credits" below.
+
+## Bullet Griffon (UX-19)
+
+Bullet Griffon is two tops in one, with the ratchet built into the blade, so only its bit can be swapped. As launched it is a single 60.5 g blade. The upper half (the Bullet, 32.5 g, 52 mm class, three blades, its own sprung flat tip) sits on the lower half (the main body, 28.0 g, 48 mm class, round, carries the bit) on a loose latch.
+
+How the simulator handles it:
+
+- **Before the split** it is one rigid top whose collision shape has the Bullet's bladed ring stacked on the body's round ring.
+- **The split.** A hit on the Bullet's ring that slows it while the body carries on loads the latch, the same way the burst lock is loaded. Past the latch strength the latch opens; once that hit is over, the top becomes two bodies with the same spin rate and travel, pushed apart sideways at about 1 m/s. The Bullet slides off the top of the body, its tip comes out and it runs on a small flat tip; the body carries on with the bit.
+- **Rules**, as Takara Tomy states them: only the main body can lose. The Bullet landing in a pocket or running out of spin changes nothing (it stays where it is, in the way). If the Bullet is thrown clear of the stadium the round is replayed. A finish scored by either half counts.
+- **On screen** the Bullet is a third (or fourth) top with its own sound; the timeline marks the split.
+
+**Dimensions.** Widest points 52 mm (Bullet) and 48 mm (main body) from kyoganken's gauge plates; all blade outlines are scaled so their widest point equals the part's nominal diameter. The Bullet's own measures come from kyoganken's side photo of it standing on its tip, scaled by its 52 mm width: ring 6.5 mm, cap 8.5 mm, tip 12.5 mm long ending in a 6 mm flat. With those the freed Bullet runs at about 0.8 m/s and stays up, as on film; my earlier guess (8.5 mm tip) made it scrape the floor and die. The stack of the whole top (hub 5.5 mm, body ring 5.5 mm, then the Bullet's ring and cap) is set so the top stands about 8 to 11 mm taller than Dran Sword 3-60F, as a side view in the footage shows (35.5 mm against 24.1 mm here). Weights are weigh-ins (60.5 = 32.5 + 28.0 g). Still estimated: the gyration ratios, the latch strength and the push apart. Known gap: the same photos suggest the built-in hub is nearer 9 to 12 mm tall, and kyoganken measures bits standing 12.3 mm below a ratchet where the simulator uses 9.6 mm, so every top here is a few millimetres shorter than the real one. Heights are consistent between tops; the absolute scale is not fixed yet.
+
+**Against real footage.** Two clips from the YouTube channel THIAGO BEYGEEK (`4x9DkQj1mLA` Bullet Griffon vs Dran Sword 3-60F, four rounds; `Un_NnuMYLYs` Bullet Griffon H vs Dran Strike 4-50FF, three rounds read by eye). `tools/video/track3.py` tracks the red Bullet, the teal body and the blue opponent; `tools/griffon_compare.mjs` measures the footage and the simulator the same way.
+
+| | real | simulator (40 battles vs Dran Sword, 6,500 rpm) |
+|---|---|---|
+| time to split | 1.3, 3.6, 2.2, 5.5, under 1.5, 14 s; one round ended first | median 3.1 s, splits in 32 of 40 |
+| who wins | Bullet Griffon 6 of 6, five by out-spinning, one knock-out | Bullet Griffon 26 of 40, 17 by out-spinning |
+| round length | 10.5, 15, 2, 17, 16, 17 s | median 6.1 s (10 to 90 %: 2.6 to 17.6 s) |
+| Bullet after the split | spinning to the end of the round in 4 of 5 (11 to 16 s), out of the stadium once | still spinning at the end in a little over half; median life 3.0 s where it stops first |
+| Bullet's pace after the split | 0.3 to 0.8 m/s | 0.6 m/s, 0.4 m/s later |
+| main body 6 s after the split | 0.12 m/s | 0.25 m/s |
+
+After the physics review (2026-12-06): the split happens at a median 2.6 to 2.7 s and in every one of 32 battles (the wall can open the latch now). In 16 battles each it beat Dran Sword 3-60F 7 times and Wizard Arrow 4-80B 13 times, 10 of those by burst: the free Bullet's rim runs at ratchet height.
+
+What was wrong and is fixed: the split used to be an explosion (the Bullet's collision slab overlapped the body's raised core, so the contact springs threw all three tops into the air), the top was 6 mm too short with its rings nested instead of stacked, the Bullet's tip was so short and wide that it scraped the floor and ran itself out, and a late-launched top could materialise on top of the other one. What still differs: simulated rounds are too short and tops do not slow down enough late in a round (the general problem noted under "Comparing with real footage"), and a hard-hit Bullet still flips and stops sooner than the real one. Walls do not load the latch here, though reviewers say a wall hit on the upper half can open it.
+
+The Bullet's texture is the official top-view photo, with its red cap raised above the metal ring. Takara Tomy only shows the main body from the side, so it is modelled as solid geometry and its top view is drawn (`draw_griffon_body` in the bake script, `solidGriffonBody` in `src/view/beyMesh.js`), after reference photos of the real part: round metal ring with teeth along its inner edge and three pairs of lugs, a clear teal piece with three arms and a screw in each, a raised round centre and the chip.
+
+## Glory Valkyrie (UX-20) and Hells Nether (UX-21)
+
+Both are "Expand" blades: the ratchet is part of the blade, so only the bit can be changed. They are described in `src/sim/parts.js` as slabs stacked on the bit socket, with heights read off kyoganken's side photos scaled by the measured width (good to about 1 mm) and weights and widths from kyoganken (43.4 g, 51.5 mm; 42.1 g, 50.0 mm). How the weight divides between the slabs is an estimate. Research notes with sources: `../research/beyblade-x-simulator/README.md`.
+
+- **Glory Valkyrie LF.** A white-coated metal ring with three wide blades turns on the plastic centre against a coil spring: about 5 mm of travel at the rim (11 degrees) and 20 to 60 gram-force there, by a second-hand measurement. In the solver the ring is what is hit and what hits, and it is four fifths of the top's spin inertia. A hit that slows it winds it back against the centre; the spring, or the stop at the end of its travel, brings the centre along over the next 15 to 20 ms, and the stroke is reported so the replay can show the ring twist. The spring holds at most about 2 mJ, against 6.4 J of spin at a 9000 rpm launch, and ring and centre together keep their angular momentum at every step (tested). Because the hit itself lasts about half a millisecond and already meets four fifths of the top, the spring changes the result of a collision by about one per cent (a reviewer's 72 controlled collisions: impulse +0.5 %, the other top's exit speed +1.3 %, both inside their scatter). That agrees with the one controlled test of the real top (25 battles with the ring free and 25 with it fixed: 99 against 106 knock-backs, 25.6 s against 28.5 s of spin, inside chance). In battle it is a heavy, wide attacker: in 16 battles each with the current constants it won 12 against Dran Sword 3-60F, 5 of them by knock-out, and 6 against Wizard Arrow 4-80B.
+- **Hells Nether Z.** An orange core and a navy base are fixed to the bit; round them a metal ring on a red carrier is pushed down 5 mm by hand before the battle (side photos of both settings). The ring has two tiers, blocky attack blades above and smoother deflecting faces below. The deck has a Ring setting, High or Low. Nothing is scripted: with both tops upright, an ordinary top's rim meets the deflecting tier with the ring high and the attack tier with it low (over 99 % of the force in a reviewer's controlled pushes), and most of the weight sits 3.8 mm lower. In a battle the tops lean, and with the ring high the attack tier still takes 40 to 50 % of the force. Per collision the low setting hits harder (62 against 48 mN*s on Dran Sword, which leaves at 0.69 against 0.44 m/s) and loses more of its own spin (37 against 21 rad/s); the cause is the blockier outline. Over a battle that shows mainly as less stamina, the direction of the printed figures (50/50/30 high, 70/45/15 low): in 80 battles per setting against Dran Sword 3-60F, with the constants of that day, a reviewer counted Hells Nether out-spun 8 times high and 25 times low. Knock-outs do not follow the setting reliably (9 low against 6 high in one series of 40, 7 against 12 in another of 80). With the current constants, 16 battles per setting: 15 wins high and 11 low, rounds of 14.2 s high and 12.1 s low at the median. The lower tier's outline is a rounded copy of the upper one, since no photo shows it alone, so the size of the difference is an estimate.
+- **Zap bit** (new with Hells Nether): 16 teeth on a wider gear, a wide flat with a small bump in the middle. Stand-out 11.5 mm and 2.5 g are measured; gear and flat widths are read off a side photo; how far the bump stands proud is an estimate.
+
+### The other two tops in the UX-21 set
+
+Ordinary three-part tops, so their blades, ratchets and bit mix with everything else. Weights and widths are kyoganken's (Silver Wolf 36.8 g, Wyvern Hover 34.8 g, both 49.0 mm; 9-70 6.3 g; 8-80 8.2 g; Rush 2.0 g, 10 teeth, 12.3 mm stand-out).
+
+- **Silver Wolf 9-70R.** Takara Tomy: a free ring in the lower part of the blade turns, so it lets attacks slide off and keeps its spin. In the solver that ring is a round collision layer under the metal rim, nearly as wide (23.6 mm against 24.5) and 3 mm tall, with its own spin. A hit on it pushes the top, tilts it and brakes the other top exactly as a fixed part would, but the braking torque on Silver Wolf goes into the ring; the ring's bearing then drags ring and blade back into step over about a second, so Silver Wolf takes that braking late and spread out, and the pair's angular momentum is kept (tested). A level opponent mostly meets the metal rim; lower or leaning ones reach the ring, which takes 10 to 26 % of the contact force in a battle depending on the opponent. The ring's size, its 2.2 g and the one-second drag are estimates. In 16 battles each with the current constants it won 9 against Dran Sword 3-60F and 10 against Glory Valkyrie LF, and lost 10 to Wizard Arrow 4-80B. With or without the ring's gimmick its win counts are the same within chance (49 against 52 in a reviewer's 100 battles each way): the top is heavy and carries a fifth more angular momentum than most, which is what decides those.
+- **Wyvern Hover 8-80B.** Takara Tomy: two blades in a stepped shape narrowing downward that press the opponent's attack down from above and spread the impact. In the solver its faces lean outward by 18 degrees toward the top (an estimate from the side render), the opposite of an uppercut blade: the rim's edge an attacker meets is pushed toward the floor, and Wyvern Hover takes the equal push upward. Against flat-faced blades that changes little (16 wins in 20 with the lean, 15 without, in a reviewer's run). In 16 battles each with the current constants it won 7 against Dran Sword 3-60F, 6 against Shark Edge 3-60LF, which gets under it and bursts it, and 8 against Wizard Arrow 4-80B, nearly all by out-spinning it in rounds of about 50 s.
+- **9-70** sets the blade at 7 mm and takes the outline of 9-60. **8-80** is the wide one ("large diameter, more centrifugal force"): 41 mm across, read off the side render, with its weight a little further out than an ordinary ratchet's (12.9 mm against 11.5).
+- **Rush**: a flat a little narrower than Flat's under a ten-tooth gear. Takara Tomy says the ten teeth hold the dash speed down and raise the number of dashes; tooth count is not modelled, so here its gear behaves like any other.
+
+## Physics review of the gimmick tops (2026-12-06)
+
+Three independent reviewers read the code for Bullet Griffon, for Glory Valkyrie and Hells Nether, and for Silver Wolf and Wyvern Hover, and measured with their own scripts (`scratch/review-griffon/`, `review-expand/`, `review-set/`). What they found and what was done:
+
+Fixed
+- **Sloped faces made energy.** The contact normal was tilted but the depth was still measured sideways, so a lifted top kept being pushed, and two sloped faces added their angles. Undamped, Wyvern Hover against Wizard Arrow gained 72 mJ per collision and Dran Sword against Hells Scythe 179 mJ (closing energy 11 mJ); in battles tops hopped 15 to 80 mm. Now an edge meeting a face is pushed along that face's normal only, the depth is measured along the same line, and a sloped face leans back from its widest edge. The same collisions now change energy by a few mJ either way, like flat blades. This touches every sloped blade (Dran Sword, Shark Edge, Phoenix Wing, Weiss Tiger), not only Wyvern Hover: a rising face now lifts a top whose rim sits higher than its own, and no longer throws a level one.
+- **Bullet Griffon's split dropped motion.** Both halves were given the whole top's travel and nothing of its turning about its own centre, which lost up to 8 mJ and 1 m/s of relative speed in a wobbling top. Each half now keeps `v + w x r`; with the parting push switched off the split keeps momentum, angular momentum and energy to rounding (tested). What strikes the upper half after the latch opens is now that half's alone, so it leaves slower than the body. The parting push is down from 1.0 to 0.6 m/s (it adds 2.8 mJ instead of 7.9). Upward speed is no longer deleted. A burst top no longer splits. The built-in hub no longer loads the burst lock as if it were a separate ratchet.
+- **The wall never opened the latch.** The research notes say the real one opens on an opponent or a wall. Wall rubbing on the upper half now loads it the same way a blade does.
+- **The upper half was held up for free.** While it slides off, the lower half now carries its weight, the support ends after a quarter of a second at the latest, and it lasts as long as the lower half is there.
+- **Bullet's own figures.** Centre of mass 17.0 mm above its tip instead of 20.0 (its weight is mostly the ring at the bottom); its flat tip has the friction every flat has here (0.10, was 0.17).
+- **Glory Valkyrie's spring was only a display.** It moved and was drawn, but the collision never saw it. Now the solver's angular momentum follows the ring, which is what is hit, and the centre's share goes through the spring and the stops; the pair together keeps its angular momentum at every step (tested). Travel and force are now what the cited measurement says (11 degrees, 5 to 15 mN*m).
+- **Glory Valkyrie's base scraped the floor at 34 degrees of lean.** Its lower part is a bowl; the floor contact is now where it reaches full width (about 41 degrees, like ordinary tops).
+- **Hells Nether's spin inertia** was about a fifth too low for a ring of its size, and its two tiers had different contact constants although they are one casting.
+- **Silver Wolf's free ring took the friction off both tops.** A real one passes on the push, the tilting torque and the braking of the other top; it only keeps the braking of its own top to itself. The ring now has its own spin: full friction against the ring's surface, the torque about the axis goes into the ring, and its bearing hands that to the blade over about a second (tested: the other top is braked as by a fixed part, Silver Wolf is not, and the pair's angular momentum is kept).
+- **8-80's weight sat too far out** (15 mm; now 12.9 mm, an ordinary ratchet plus 1.3 g at the rim). That one figure had Wyvern Hover beating Wizard Arrow nine times in ten.
+- **Rush's gear had been lifted almost clear of the rail**, and its weaker grip made it linger at the rail without slowing the dash. Both removed: its gear is now like the others and tooth count is not modelled.
+- Per-bit gear size now applies on Bullet Griffon too, and the tip-against-rail fallback uses the widest part of the tip.
+
+Open, not changed
+- **Which way the burst lock is loaded** was checked afterwards and stays as it is: every source that describes the mechanism says the lock opens when the ratchet is struck and slowed while the blade carries on by its inertia (kyoganken's teardown notes and two Japanese write-ups; no Takara Tomy text states it). One click between locked and open; how hard it is to open is set by the bit's shaft, which the lock squeezes, which is why the printed burst resistance belongs to the bit. Sources in the research notes.
+- **Blades with a built-in ratchet cannot burst here** (none in 640 battles): only the bit can be held back against them. The one report found calls Glory Valkyrie "almost impossible" to burst, which fits; a bit pulled straight out along its axis, which one player describes, is not modelled.
+- **Spin inertia is estimated two ways.** Ordinary blades use one ratio for metal and plastic together; the built-in-ratchet blades are built from a metal ring. Glory Valkyrie ends up with 48 % more than Dran Sword for 5 % more weight. One of the two is off.
+- **The free Bullet's rim runs at ratchet height** and bursts opponents often (Knight Shield in 18 of 30). No footage to check it against.
+- **Estimates that decide things:** the shape of Hells Nether's lower tier (a rounded copy of the upper one), the 0.15 mm the Zap bump stands proud (at 0.5 mm it behaves like Point), the width of 8-80, the size of the free ring and how fast its bearing drags, the angle of Wyvern Hover's faces.
+- Footage is treated as a guide, not a target (see "Comparing with real footage"). One matchup, Hells Scythe against Wizard Arrow, is still not close.
+
+## Part audit (2026-12-06)
+
+The twelve Basic Line blades, the ratchets and the bits were checked against Takara Tomy's product text and kyoganken's measurements. Corrected: how far every bit stands out below the ratchet (12.2 to 13.3 mm; it was about 2.7 mm short), six blade diameters (Rhino Horn is 45.5 mm, not 48), two ratchet weights, the printed stats of 5-80, Phoenix Wing's upward-tilted blades, and the descriptions of Leon Claw, Rhino Horn and Phoenix Wing. Known and not yet modelled: Wyvern Gale is sold with Gear Ball (not in the roster; Ball stands in), second-mould weights (Knight Shield 34.8 g and others), the gear of Gear Flat and Gear Point reaching the tip, tooth count changing the dash, wear of the contact points, and the uppercut angles and blade thicknesses, which have no source.
+
+## Languages
+
+English, 繁體中文, 简体中文 and 日本語, chosen in Settings (the first visit follows the browser's language). `src/i18n/en.js` holds every interface string; the other files have the same shape plus a `parts` section with part names, notes and Bullet Griffon's rule. Japanese uses Takara Tomy's product names. Traditional Chinese uses the Taiwan distributor's blade names (verified per blade on retailer listings; Wyvern Gale's only on one retailer and a fan wiki) and leaves bit names in English because no official ones were found. Simplified Chinese leaves all part names in English: no official mainland source was found and Taiwan and Hong Kong names disagree. The stadium floor labels stay in English, as on the real stadium.
+
+## Bursts
+
+When the lock opens the round is over and the three parts are shown going their own ways from where the top was, with the speed, lean, turn angle and spin it had at that moment (`scatterParts` in `src/view/beyMesh.js`). The blade keeps the spin: it lifts off, lands still turning, skids in a curve the way it spins, rattles like a dropped plate as it runs down over about two seconds and settles flat. The ratchet is flung sideways tumbling, can land either way up and wobbles to rest. The bit jumps highest, comes down on its side and rolls off in an arc on its gear. All three bounce on the bowl's real surface and stay inside the rail. This part is drawn, not simulated by the solver: the paths are recomputed from the burst for whatever moment is on screen, so scrubbing and the slow-motion replay show the same thing. How hard the parts are thrown scales with the spin the top had.
+
+## Sound
+
+`src/audio/sfx.js` and `src/audio/voices.js` build every sound from numbers the simulator produces, shaped to measurements of real battle recordings (three YouTube clips, analysed only, never shipped).
+
+- **Spin**: airy noise whose band and level fall with spin, tip noise that flutters once per turn, a low roll that follows travel speed, and a wobble when the top is slow and leaning. No musical tone: the recordings have none.
+- **Hits**: a contact click, then noise that dies band by band at the measured rates (20 dB down in 18 to 43 ms), coloured by ring modes at 4.3 to 6.5 kHz, then the bowl's knock. Loudness and brightness follow the impulse; the lightest touches are a short zizz; plastic contacts are duller.
+- **Rail**: one click per tooth at travel speed over 3.4 mm. **Launch**: accelerating ratchet and rush, then the landing knock near 285 Hz. **Burst**: a crack, then blade, ratchet and bit bouncing to rest. **Pocket**: hollow knocks dying away. **Topple and rim rattle**: the measured accelerating clatter.
+- Seven short CC0 samples from Kenney's "Impact Sounds" (16 kB in all, `public/sfx/SOURCES.md`) are layered in after the first click; without them the synthesis plays alone.
+- Slow motion lowers every sound; pausing cuts sounds in flight; a hidden tab is silent. The switch and volume are in Settings.
+- `tools/audio/render.mjs` renders the sounds offline in headless Chrome and `tools/audio/compare.py` prints measured features next to the recordings'. Matched within the recordings' spread: hit brightness, band shares and decay, spin spectrum and roughness, launch and landing, the low-spin rattle. Not measurable in the recordings, so designed from physics: rail and launcher tooth rates, burst, pocket. Nobody has checked any of it by ear yet.
+
+## How a battle ends
+
+The finish is not a hard stop. As it happens, playback drops into slow motion for a moment and the camera moves in on the spot; the recording then runs on for three seconds (the winner still spinning, burst parts settling). If the finish was a good one (a burst, a knock-out, or a spin finish right after a hard hit), it is shown once more, slower and from closer, under a "Replay" label. "Watch the finish again" in the result box replays it on demand. Pausing, scrubbing, changing speed, launching or taking the camera ends the sequence, and with reduced motion switched on in the system none of it runs.
+
+## What is in the model
+
+| Piece | How it works | Where |
+|---|---|---|
+| Spin | One rigid body per top with separate spin-axis and transverse inertia, built from the three parts' masses and heights. Free motion uses the exact solution for a symmetric top, so wobble and precession come from the equations. | `src/sim/world.js` |
+| Tip on floor | The underside is a set of rings (tip, gear, ratchet edge, blade edge). The floor pushes on whichever ring reaches lowest, with sliding friction at that point, plus rolling resistance at the tip (10 % of the load for a rounded tip, 4 % for a flat one) so a top that is not being driven comes to rest. A flat tip rides its edge and runs at about 0.5 m/s; a ball tip settles in the middle within a few seconds. | `src/sim/bey.js`, `world.js` |
+| Rail | The bit's gear meets the toothed ring. The rail removes gear slip, limited by the bit's clutch torque, so a dash turns spin into speed and never adds energy. The notch at the back throws the top across the bowl. | `world.js`, `src/sim/stadium.js` |
+| Hits | Blade outlines are traced from product photos; ratchet outlines are lobed shapes. Contact is a stiff spring with damping and sliding friction at the deepest point of overlap. | `world.js` |
+| Burst | A hit that holds the ratchet back while the blade carries on loads the lock. Past the lock strength (set by the bit's shaft class) the top bursts. | `world.js` |
+| Finishes | Spin 1, Over 2, Burst 2, Xtreme 3 points, first to 4 (or 7, in Settings). The whole top has to drop into a pocket. | `world.js` |
+| Spread | Each launch draws part weights, launch speed, lean, landing spot and sideways drift inside set ranges, plus tip wear, lock wear, floor grip and rail drive. Player 2 can launch up to 3 s after Player 1. A run number (seed) replays a battle exactly. | `src/sim/variation.js` |
+
+## Measured, published, estimated
+
+- **Measured by others:** part masses (BeyBase weigh-ins, one sample per part), blade diameters and bit stand-out heights (kyoganken's gauge plates and calipers).
+- **Published:** battle zone 365 mm, ridge circle 210 mm, Xtreme zone 190 mm and Over zones 120 mm wide, ratchet heights 6.0 and 8.0 mm, Flat tip width 7.2 mm, Dran Sword diameter 48.5 mm. Stadium layout (full rail ring, one notch opposite the Xtreme zone, pockets outside the ring) from the BX-07 manual diagram.
+- **Read off footage:** rail notch size (about 80 mm wide, 19 mm deep).
+- **Chosen with footage as a guide** (unmeasured, and checked not to upset how a single top behaves): the floor profile (from how a filmed top coasts and where it rests), how deep the tooth flanks count toward a blade's bite, flat-edge friction, contact stiffness between tops, rim band thickness and hub width, lock strength and how long a lock load lasts, rail top and exit heights.
+- **Estimated, still to be measured:** floor profile, rail height and width, pocket depth, tip radii, gear size, friction, air drag factors, blade contact outlines, contact stiffness, clutch torque, lock strength.
+
+Every estimate is marked in `src/sim/parts.js` and `src/sim/stadium.js`.
+
+## Checks that run in `npm test`
+
+1. Free flight keeps angular momentum to 1e-15 and spin energy to 1e-9.
+2. A leaning top precesses at `m g d / (Is w)` within 6 %, clockwise for right spin.
+3. A solo run with rail dashes never rises above its starting mechanical energy.
+4. A dash builds real speed, stays below the gear's rolling speed and costs spin.
+5. Swapping Flat for Ball on the same top: the flat tip travels more than three times as far, three times as fast, and stops sooner.
+6. Swapping a -60 ratchet for a -80 raises the blade 2 mm and the centre of mass with it.
+7. All 1,806 builds assemble, and a sample of them survives a battle without non-finite values.
+8. Same seed, same battle. Different seed, different draw.
+9. Spread stays inside its limits and can be switched off.
+10. Pocket, Xtreme pocket and spin-out are told apart.
+11. The floor has no steps or creases; the rail is a ring with one notch.
+12. A hit conserves linear momentum and costs spin.
+13. A later launch waits untouched, joins at its moment and cannot lose before it (set down clear of the first top, which now stays where it lands).
+14. Bullet Griffon weighs what its halves weigh, splits in most battles when its upper half is hit, both halves leave with plausible spin, and the result never names the broken-away half.
+15. Glory Valkyrie and Hells Nether weigh what their slabs weigh; Hells Nether set low has its ring 5 mm lower, the same height and a lower centre of mass; an ordinary top's rim meets only the deflecting tier with the ring high and mostly the attack tier with it low.
+16. A knock on Glory Valkyrie's ring slows the ring by the knock over the ring's own inertia, winds it back within its travel, and the spring returns it; ring and centre together lose exactly the knock at every step and nothing else.
+17. Silver Wolf's free ring is round and sits under the rim; a rubbing hit on it pushes the top and brakes the other top as a fixed layer would, but takes no spin from Silver Wolf at once; left alone, the bearing brings ring and blade back into step and the top has then taken the braking, with the pair's angular momentum kept throughout. Wyvern Hover's faces lean over the other top, and 8-80 is the wide ratchet.
+18. Sloped faces and the teeth's bite make no energy: without damping or friction, collisions of an overhang against a flat blade, a rising face under a higher blade and a rising face against an overhang change the total energy by no more than flat blades do. A rising face lifts a higher top; an overhang presses a level one down.
+19. With the parting push switched off, Bullet Griffon's split keeps momentum, angular momentum and energy to rounding, even in a hard wobble. A burst top does not split.
+
+## Comparing with real footage
+
+`tools/video/track.py` tracks two tops by colour in fixed-camera footage and writes their paths in stadium coordinates. `tools/export_traces.mjs` writes simulated battles in the same shape, `tools/video/metrics.py` computes the same motion statistics for both, and `tools/video/compare.py` prints them side by side. `tools/sweep.mjs` shows how the outcome mix moves with a tuning value.
+
+Four clips from one YouTube channel have been used so far: 48 rounds across Dran Sword vs Wizard Arrow, Dran Sword vs Knight Shield, Hells Scythe vs Wizard Arrow and Hells Scythe vs Dran Sword. `tools/calibrate.mjs` holds their round counts and scores the simulator against them (`node tools/calibrate.mjs`, add `--fit` to search). `tools/video/survey.py` makes the contact sheets used to read a new clip, and `tools/video/floor_from_tracks.py` estimates floor slope from a tracked path.
+
+Where it stood with the first, generated blade outlines: the winner is right in three clips out of four, spin finishes are about right overall (34 % simulated, 29 % real), bursts are too common (43 % against 31 %), knock-outs too rare (23 % against 40 %) and simulated rounds end too soon (5 to 9 s against 7.5 to 14 s). The remaining error is in the simplified blade cross-section, not in the constants. Tables and caveats are in the research notes.
+
+**Pace (2026-12-06).** Reading clip A round by round gave the real timings by finish type: spin finishes after about 20 s, bursts after about 10 s, knock-outs after about 7.5 s. The simulator did all of these in roughly half the time. Tracking showed why: its tops moved too fast. A ball-tip Wizard Arrow wandered at 0.3 to 0.7 m/s where the real one sits almost still, and a flat-tip Dran Sword cruised at 0.8 m/s where the real one does about 0.45. Faster tops hit harder, so spin drained and bursts came early. Two changes fix the speeds: rolling resistance at the tip, and a lower friction for a tip riding on the edge of a flat (0.10, was 0.17). With them:
+
+| | real | before | now |
+|---|---|---|---|
+| A Dran Sword vs Wizard Arrow, median round | about 10.5 s | 6.0 s | 12 to 18 s |
+| A by type: spin / burst / knock-out | 20 / 10 / 7.5 s | 12 / 5.4 / 5.5 s | 24 / 8.8 / 7.3 s |
+| B Dran Sword vs Knight Shield | about 14 s | 6.5 s | about 9 s |
+| C Hells Scythe vs Wizard Arrow | about 10 s | 20 s | about 35 s |
+| D Hells Scythe vs Dran Sword | about 7.5 s | 6.3 s | 7 to 9 s |
+| Bullet Griffon vs Dran Sword | 10 to 17 s | 6.1 s | 8.3 s |
+| attacker's travel speed in a spin round | 0.44, 0.42, 0.57 m/s (first 10 s) | 0.67, 0.75, 0.51 | 0.44, 0.59, 0.55 |
+| meetings per second in a spin round | 0.62 | 0.51 | 0.60 |
+
+After the part audit raised every top by about 2.7 mm (same day, 40 rounds each): A 18.8 s, B 16.8 s, C 33.5 s, D 7.5 s, Bullet Griffon vs Dran Sword 7.9 s with the split at a median 3.8 s. B moved toward the footage, A away from it, C is unchanged.
+
+After the sloped-contact fix from the physics review (same day, 40 to 48 rounds each): A 17 to 19 s, B 12 to 14 s, C 33.5 s, D 11 to 12 s. D had matched at 7.5 s; it matched partly because Dran Sword's rising face was making energy and throwing level tops out. Knock-outs are now too rare in A and D (6 to 20 % of rounds against 40 to 58 % filmed). The constants were fitted to the old contact and need fitting again; trying steeper faces on 40 rounds moved D to 9.4 s and nothing else, which is inside the noise of a 40-round run.
+
+**Hells Scythe against Wizard Arrow, and the stadium floor (2026-12-07).** Asked to fix this matchup, which on film ends by burst or knock-out within about ten seconds and here was a long spin battle. Tracking both tops in seven filmed rounds (`scratch/video/vidC/R*.json`, `P*.json`) showed where the simulator differed, and each difference turned out to be something physical:
+
+1. **The floor was the wrong shape.** On film Wizard Arrow's ball tip sits still for seconds at 60 to 90 mm from the centre and again at 130 to 150 mm, and the fight happens out near the rail. The simulator's floor was a dish that climbed steeply all the way out (11 mm at the ridge, then a slope of 0.32), which I had inferred earlier from curved paths; every top slid to the middle within two seconds. From how the filmed top coasts, the slope is about 0.03 out to 80 mm, 0.17 from 80 to 120 mm, 0.01 from 120 to 140 mm and 0.06 to 0.14 beyond: a nearly level pan, a bank up to the ridge, a level shelf outside it, then a rise to the rail. A ruler measurement of the real stadium (worldbeyblade.org) gives the same shape with bigger heights (ridge about 20 mm above the centre, rail about 25 mm). The floor is now built from the coasting figures. With them a lone attacker spends its time across the floor as the filmed one does (by distance from the centre in 30 mm bands: 9/24/20/12/18/17 % against 2/16/22/21/19/16 % filmed).
+2. **Flat tips only ran because of that dish.** On the level floor they stood up and sat still. Their travel had been held down by an invented rolling resistance on flat edges, there to offset the steep dish; with it removed a lone taper-tip top travels at a median 0.36 m/s (0.35 filmed) and a flat-tip one at 0.35 m/s with peaks of 0.8.
+3. **The Taper tip was too narrow** (4.2 mm across in the product photos, modelled at 2.6 mm).
+4. **Hits were too soft.** In a controlled collision at 0.3 m/s both tops left slower than they came, while a simulated hit burnt about 220 mJ of spin as rim friction. On film each top leaves a meeting at about 0.43 m/s. What turns spin into knock-back is the leading flanks of the blade teeth near their tips, which are a few tenths of a millimetre across and pass at about 30 m/s, beyond what the solver can step through (colliding the traced teeth point by point was tried: no gain, and it made and lost tens of mJ at random). Each blade now carries a "bite", the average lean of its leading flanks within the outer 1.4 mm of its traced outline (0.2 to 1.4 degrees with a shallower window; the 1.4 mm is an estimate), and the contact normal is turned by the two bites against the sliding. It can only take energy out (tested). Now Hells Scythe leaves a meeting at a median 0.41 m/s (0.42 filmed) and Wizard Arrow at 0.26 m/s (0.44 filmed). Blade outlines are traced every degree for this.
+
+What is still not close: **the two meet too seldom.** On film they come together 1.6 times a second and are within touching range 38 % of the time; here 0.25 to 0.4 times a second and 3 %. So rounds are long (medians over 40 rounds: Hells Scythe against Wizard Arrow 41 s, Dran Sword against Wizard Arrow 35 s, Dran Sword against Knight Shield 38 s, Hells Scythe against Dran Sword 15 s; filmed 10, 10, 14 and 7.5 s), and the stationary top wins most of them by out-spinning. The attacker is also slower in a battle than alone (under 0.2 m/s for 41 % of the time against 18 % filmed). What keeps real tops re-engaging within half a second of a hit is not understood yet; that is the next thing to find.
+
+**Before that, after the physics review (2026-12-06): footage as a guide, not a target.** The clips show how tops interact. They are 11 to 13 rounds per matchup from one player, so they are examples, not ground truth, and the simulator is meant to be close to them, not to reproduce their counts. A search over the shared constants (`tools/calibrate.mjs --fit`) did find a set that matched the counts much better, but it got there partly by lowering the floor grip until a lone flat-tip top span as long as a ball-tip one and ran itself into a pocket in a third of solo launches. Those values were thrown out. What was kept are values for things that have no measurement anyway and that leave single tops behaving sensibly: rim band 3.2 mm (was 4.5) on a 17 mm hub (was 15), lock strength halved, a lock load that fades over 20 ms (was 4 ms), exits 4.8 mm above the rim (was 5.5). One measured correction came out of it: the Taper tip's flat end is 4.2 mm across in the product photos (0.59 of Flat's), not the 2.6 mm it was modelled at.
+
+What a single top does now, 20 solo launches each at 9000 rpm on Dran Sword 3-60: Flat spins for 75 s, Ball 88 s, Taper 95 s, Needle 97 s, and none of the 80 left the stadium. (Taper outlasting Ball is doubtful and not understood.)
+
+| 150 simulated rounds per clip | filmed | simulated |
+|---|---|---|
+| A Dran Sword vs Wizard Arrow, median round | about 10 s | 19 s |
+| A finishes (attacker spin/burst/knock-out, then the other) | 8/25/25, 33/8/0 % | 1/15/13, 55/5/11 % |
+| B Dran Sword vs Knight Shield | about 14 s | 13 s |
+| B finishes | 8/15/15, 46/8/8 % | 3/25/17, 43/7/5 % |
+| C Hells Scythe vs Wizard Arrow | about 10 s | 27 s |
+| C finishes | 0/36/18, 0/9/36 % | 2/8/6, 63/5/15 % |
+| D Hells Scythe vs Dran Sword | about 7.5 s | 9 s |
+| D finishes | 8/8/33, 8/17/25 % | 35/18/5, 4/25/13 % |
+| attacker's travel speed in a spin round (0-3, 3-6, 6-10 s) | 0.44, 0.42, 0.57 m/s | 0.43, 0.57, 0.55 |
+
+B and D are close in length and in kind. A runs long: Wizard Arrow out-spins Dran Sword more often than filmed. C is not close: in the footage Hells Scythe and Wizard Arrow finish each other by burst or knock-out within about ten seconds every time, and here it is mostly a long spin battle that Wizard Arrow wins. That is an interaction the model does not have yet (a low smash blade on a taper tip getting at a tall ball-tip top), and it is to be found in the mechanics, not tuned in.
+
+The paragraphs below are the history before this.
+
+Clip C got worse and is now the clear failure: Hells Scythe no longer threatens Wizard Arrow at all (it wins 9 % of rounds; in the clip it wins 55 %, all by burst or knock-out). Its low blade should reach under the taller top and its taper tip should throw it out of the stadium now and then; the simplified blade cross-section and the safe rail at the exits do neither. Lock strength, a lock that loosens over several hits, a thicker contact band and a lower exit rail were all tried and none fixes it without breaking the other clips. Also still off: in clip B bursts are too common and too early (about 40 % at 5 s against 23 %).
+
+With the photo-traced outlines (2026-12-06, same constants, 150 fresh rounds per clip) the total mismatch went from 44.8 to 57.6: Dran Sword vs Knight Shield improved (9.4 to 6.3), the two Hells Scythe clips got worse (23.7 to 33.2 and 5.9 to 10.3). The constants were fitted to the old outlines and have not been re-fitted. Log: `scratch/calib_traced.log`.
+
+## Layout
+
 ```
-
-## Source build and artwork
-
-This build uses plain 3D geometry, original geometric centre markers, and synthesized audio. It does not download or bundle official chip artwork, product photos, photo-derived textures, recorded sound effects, or a custom font. The collision data still includes estimated and measured part dimensions and numeric outlines traced from visual references; these describe the simulation geometry, not its textures.
-
-The hosted [BX Bench demo](https://bx-bench.vercel.app/) may look different. The source build is self-contained and does not fetch assets from the demo. The project is not affiliated with or endorsed by Takara Tomy or Hasbro.
+src/sim/      parts, assembly, stadium, solver, spread, battle runner, worker
+src/view/     3D stage and stadium, top meshes, part inspector, 2D part drawings
+src/audio/    synthesised sound
+src/i18n/     interface text in four languages
+public/blades textures and thumbnails baked from product photos (private use only)
+src/main.js   interface
+test/         physics checks
+tools/        command-line runs, plots, Chrome check, video tracking, blade baking
+scratch/      local output, ignored by git (footage, captures, traces)
+```

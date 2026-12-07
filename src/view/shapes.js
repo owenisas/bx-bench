@@ -1,6 +1,6 @@
 // Geometry shared by the 3D meshes and the 2D part drawings, so the picture
 // of a part and the thing the physics collides are the same shape.
-import { BLADES, RATCHETS, BITS, GEAR } from '../sim/parts.js';
+import { RATCHETS, BITS, GEAR } from '../sim/parts.js';
 import { makeOutline } from '../sim/bey.js';
 
 const MM = 1e-3;
@@ -56,11 +56,9 @@ export function outlinePath(outline, scale) {
 
 const circle = (r) => `M${f(r)} 0A${f(r)} ${f(r)} 0 1 0 ${f(-r)} 0A${f(r)} ${f(r)} 0 1 0 ${f(r)} 0Z`;
 
-// A simple unbranded thumbnail using the simulation outline.
+// Blades are shown by their own photo cut-out.
 export function bladeThumb(id) {
-  const b = BLADES[id], r = b.outlineMm.filter((_, i) => i % 6 === 0);
-  const d = outlinePath({ n: r.length, r }, 1), core = b.radiusMm * 0.62;
-  return `<svg viewBox="-28 -28 56 56" aria-hidden="true"><path d="${d}" fill="${b.metal}"/><circle r="${f(core)}" fill="${b.color}"/><circle r="${f(core / 2)}" fill="#172522"/></svg>`;
+  return `<img src="/blades/${id}_t.webp" alt="" width="56" height="56" loading="lazy" decoding="async">`;
 }
 
 // Top view of a ratchet in its own colour, clear core in the middle.

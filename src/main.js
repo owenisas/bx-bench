@@ -4,7 +4,7 @@ import { assembleBey } from './sim/bey.js';
 import { makeXtremeStadium } from './sim/stadium.js';
 import { DEFAULT_VARIATION } from './sim/variation.js';
 import { createStage } from './view/scene.js';
-import { buildBeyMesh, poseBey, scatterParts, twistRing, disposeBeyMesh } from './view/beyMesh.js';
+import { buildBeyMesh, poseBey, scatterParts, twistRing, disposeBeyMesh, setTextureQuality } from './view/beyMesh.js';
 import { createInspector, SLOTS } from './view/inspector.js';
 import { createSfx } from './audio/sfx.js';
 import { t, ta, esc, num, unit, plural, partName, buildLabel, LANGS, getLang, setLang, onLangChange, applyStatic } from './i18n/index.js';
@@ -38,7 +38,8 @@ const save = () => { try { localStorage.setItem('bxbench.v1', JSON.stringify({ p
 
 const stadium = makeXtremeStadium();
 const stage = createStage($('#stage'), stadium);
-const sfx = createSfx({ samples: false });
+setTextureQuality(stage.renderer);
+const sfx = createSfx();
 sfx.setEnabled(state.sound); sfx.setVolume(state.volume);
 const F = {};
 

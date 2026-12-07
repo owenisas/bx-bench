@@ -146,7 +146,7 @@ export default {
   credits: {
     title: 'About & Credits',
     fanProject: 'BX Bench is an unofficial, free fan project. It is not affiliated with or endorsed by Takara Tomy or Hasbro.',
-    textures: 'The source build uses unbranded 3D geometry. Product photos and photo-derived textures are not included.',
+    textures: 'Some in-game textures are derived from Takara Tomy product images and photographs by Kyoganken (競技玩具研究所).',
     simulation: 'Simulation results are approximate and may differ from physical matches.',
   },
 

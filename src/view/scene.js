@@ -17,13 +17,14 @@ function labelTexture(text, sub, ink) {
     const g = cv.getContext('2d');
     g.clearRect(0, 0, 512, 160);
     g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.font = "400 104px 'Arial Narrow', sans-serif";
+    g.font = "400 104px Tanker, 'Arial Narrow', sans-serif";
     g.fillText(text, 256, 100);
     g.font = "600 34px system-ui, sans-serif";
     g.fillText(sub, 256, 146);
     tex.needsUpdate = true;
   };
   draw();
+  if (document.fonts && document.fonts.load) document.fonts.load("104px Tanker").then(draw, () => {});
   return tex;
 }
 
