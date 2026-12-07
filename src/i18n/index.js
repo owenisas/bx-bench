@@ -17,16 +17,32 @@ const LOCALE = { en: 'en-US', 'zh-Hant': 'zh-Hant', 'zh-Hans': 'zh-Hans', ja: 'j
 const STORE = 'bxbench.lang';
 const valid = (id) => LANGS.some((l) => l.id === id);
 
-function detect() {
-  const prefs = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
-  for (const raw of prefs) {
+// Region from the device's time zone: no network call and no location prompt.
+const REGION_LANG = {
+  'Asia/Hong_Kong': 'zh-Hant', 'Asia/Macau': 'zh-Hant', 'Asia/Taipei': 'zh-Hant',
+  'Asia/Shanghai': 'zh-Hans', 'Asia/Chongqing': 'zh-Hans', 'Asia/Harbin': 'zh-Hans', 'Asia/Urumqi': 'zh-Hans',
+  'Asia/Tokyo': 'ja',
+};
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
+
+// A saved choice wins elsewhere. Otherwise: an explicit Chinese or Japanese browser language wins; a bare "zh" takes
+// its script from the region; English (or nothing) yields to the region, so a Hong Kong browser set to en-US opens in
+// Traditional Chinese. Outside those regions the answer is English.
+export function detectLang(prefs, tz) {
+  const region = REGION_LANG[tz];
+  for (const raw of prefs || []) {
     const l = String(raw || '').toLowerCase();
-    if (l.startsWith('zh')) return /hant|-tw|-hk|-mo/.test(l) ? 'zh-Hant' : 'zh-Hans';
+    if (l.startsWith('zh')) {
+      if (/hant|-tw|-hk|-mo/.test(l)) return 'zh-Hant';
+      if (/hans|-cn|-sg/.test(l)) return 'zh-Hans';
+      return region === 'zh-Hant' || region === 'zh-Hans' ? region : 'zh-Hans';
+    }
     if (l.startsWith('ja')) return 'ja';
-    if (l.startsWith('en')) return 'en';
+    if (l.startsWith('en')) return region || 'en';
   }
-  return 'en';
+  return region || 'en';
 }
+const detect = () => detectLang((typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [], zone());
 
 let current = (() => {
   let saved = null;
