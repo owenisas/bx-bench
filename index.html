@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BX Bench: a physics test bench for Beyblade X starters</title>
+  <meta name="description" content="Swap seventeen blades, nine ratchets and fourteen bits on Beyblade X tops and launch them in a physically simulated Xtreme Stadium.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23169a4c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23e9ebe4'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23101713'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="3D view of the stadium. Drag to orbit. Before a launch, drag a top to choose where it lands." data-i18n-attr="aria-label:page.stage"></canvas>
+
+  <header class="top">
+    <h1 class="brand" data-i18n="page.brand">BX Bench</h1>
+    <p class="score" id="score" aria-live="polite"></p>
+    <p class="note" data-i18n="page.disclaimer">Fan-made simulator. Not affiliated with Takara Tomy or Hasbro.</p>
+  </header>
+
+  <div class="verdict" id="verdict" aria-live="assertive" hidden></div>
+
+  <nav class="tabs" aria-label="Panels" data-i18n-attr="aria-label:page.panels">
+    <button type="button" data-tab="0" aria-pressed="true" data-i18n="deck.player" data-i18n-vars='{"n":1}'>Player 1</button>
+    <button type="button" data-tab="1" aria-pressed="false" data-i18n="deck.player" data-i18n-vars='{"n":2}'>Player 2</button>
+    <button type="button" data-tab="2" aria-pressed="false" data-i18n="settings.title">Settings</button>
+  </nav>
+
+  <section class="deck" id="deck0" data-p="0" aria-label="Player 1" data-i18n-attr="aria-label:deck.player" data-i18n-vars='{"n":1}'></section>
+  <section class="deck" id="deck1" data-p="1" aria-label="Player 2" data-i18n-attr="aria-label:deck.player" data-i18n-vars='{"n":2}'></section>
+  <section class="spread" id="spread" aria-label="Settings" data-i18n-attr="aria-label:settings.title" hidden></section>
+
+  <div class="insp" id="insp" role="dialog" aria-modal="true" aria-labelledby="inspTitle" hidden></div>
+
+  <footer class="dock" id="dock"></footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
