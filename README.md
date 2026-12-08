@@ -190,6 +190,33 @@ Every estimate is marked in `src/sim/parts.js` and `src/sim/stadium.js`.
 18. Sloped faces and the teeth's bite make no energy: without damping or friction, collisions of an overhang against a flat blade, a rising face under a higher blade and a rising face against an overhang change the total energy by no more than flat blades do. A rising face lifts a higher top; an overhang presses a level one down.
 19. With the parting push switched off, Bullet Griffon's split keeps momentum, angular momentum and energy to rounding, even in a hard wobble. A burst top does not split.
 
+## Pocket posts and the doorway edges (2026-12-08)
+
+A player on Reddit reported that tops riding the rail down toward the pockets "bounce off the post at the same spot each time" and never ride the rail all the way around. Their screenshot showed it: the paths turned back where the post between the Xtreme and Over pockets stands. The solver treated the four pocket posts as columns of endless height standing 7 mm (divider) and 16 mm (pocket ends) behind the rail's face, inside the lane a blade sweeps when its bit rides the rail, so every rail ride met one.
+
+The footage says otherwise. In the tracked rounds (`scratch/pocket-post/real_runs.py`), real tops ride along the rail 169 to 182 mm from the centre straight past the divider's angle in 5 of 23 rail runs that reach the front. Whatever divides the real pockets is below the rail's top face, where a riding top's blade passes over it.
+
+What changed:
+- **The pocket posts are drawn only**, up to the rail's top face, and the walls between pockets start behind the blade's lane. A top riding the rail passes over them; one that drops into a pocket is held by the pocket. Making them solid only below the rail's top was tried first: tops falling into a pocket right on a divider found the post inside them all at once and were thrown sideways at up to 10 m/s.
+- **The rail no longer pushes back a top that has crossed it at a pocket.** A gear whose centre is past the middle of the rail is on the pocket side. The old check let the inner face push it back, harder the further it had fallen, and once threw a top back into the stadium at 6 m/s (then 14 m/s off the wall).
+- **The doorway over the exits has side faces.** Where the wall behind the rail ends at each side of the exits, the solver had no face; a top in the air over a pocket that drifted sideways past the edge found the wall deep inside its blade and was thrown back at up to 17 m/s. The old full-height end posts had been hiding this.
+- **The exit rail is level with the rest of the rail again (5.5 mm, was 4.8).** The lower value came out of a fit made while the posts were turning rail rides back. With the posts fixed it made a lone flat-tip top run itself into a pocket in 9 of 40 launches; at 5.5 mm, 2 of 40.
+
+Checks (scripts in `scratch/pocket-post/`):
+
+| | before | after | filmed |
+|---|---|---|---|
+| rail runs reaching the front that pass the divider's angle | 11 % | 39 % | 22 % (5 of 23) |
+| fastest top in 1000 random battles | 6.8 m/s | 5.9 m/s | |
+| lone Dran Sword 3-60F leaving the stadium, 40 launches | 0 | 2 | |
+| `tools/calibrate.mjs`, 100 rounds per clip, total mismatch | 148 | 135 | |
+| A Dran Sword vs Wizard Arrow: mismatch, median round | 25.4, 36 s | 16.4, 30 s | 10 s |
+| B Dran Sword vs Knight Shield | 9.3, 35 s | 5.8, 28 s | 14 s |
+| C Hells Scythe vs Wizard Arrow | 88.6, 41 s | 107.7, 39 s | 10 s |
+| D Hells Scythe vs Dran Sword | 24.7, 17 s | 5.4, 10.5 s | 7.5 s |
+
+Rail rides now carry on around the front, knock-outs come from riding the rail into a pocket as they do on film, and three of the four clips moved closer. Hells Scythe against Wizard Arrow did not: Wizard Arrow still wins most rounds there by out-spinning.
+
 ## Comparing with real footage
 
 `tools/video/track.py` tracks two tops by colour in fixed-camera footage and writes their paths in stadium coordinates. `tools/export_traces.mjs` writes simulated battles in the same shape, `tools/video/metrics.py` computes the same motion statistics for both, and `tools/video/compare.py` prints them side by side. `tools/sweep.mjs` shows how the outcome mix moves with a tuning value.
@@ -226,7 +253,7 @@ What is still not close: **the two meet too seldom.** On film they come together
 
 **Before that, after the physics review (2026-12-06): footage as a guide, not a target.** The clips show how tops interact. They are 11 to 13 rounds per matchup from one player, so they are examples, not ground truth, and the simulator is meant to be close to them, not to reproduce their counts. A search over the shared constants (`tools/calibrate.mjs --fit`) did find a set that matched the counts much better, but it got there partly by lowering the floor grip until a lone flat-tip top span as long as a ball-tip one and ran itself into a pocket in a third of solo launches. Those values were thrown out. What was kept are values for things that have no measurement anyway and that leave single tops behaving sensibly: rim band 3.2 mm (was 4.5) on a 17 mm hub (was 15), lock strength halved, a lock load that fades over 20 ms (was 4 ms), exits 4.8 mm above the rim (was 5.5). One measured correction came out of it: the Taper tip's flat end is 4.2 mm across in the product photos (0.59 of Flat's), not the 2.6 mm it was modelled at.
 
-What a single top does now, 20 solo launches each at 9000 rpm on Dran Sword 3-60: Flat spins for 75 s, Ball 88 s, Taper 95 s, Needle 97 s, and none of the 80 left the stadium. (Taper outlasting Ball is doubtful and not understood.)
+What a single top does now, 20 solo launches each at 9000 rpm on Dran Sword 3-60: Flat spins for 72 s, Ball 88 s, Taper 90 s, Needle 97 s, and one of the 80 (a Flat) left the stadium (after the pocket-post fix of 2026-12-08; before it, none, at Flat 75 s and Taper 95 s). (Taper outlasting Ball is doubtful and not understood.)
 
 | 150 simulated rounds per clip | filmed | simulated |
 |---|---|---|

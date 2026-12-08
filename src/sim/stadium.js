@@ -45,8 +45,11 @@ export function makeXtremeStadium(opts = {}) {
   const hRim = hOuter(R);
   const railZ0 = hRim + 0.0015; // teeth start this far above the floor edge
   const railZ1 = hRim + (opts.railTopMm ?? 5.5) * 1e-3; // top face of the rail (tuned against footage)
-  // where there is a pocket behind it, the rail's top may sit lower than under the wall
-  const exitZ1 = hRim + (opts.exitTopMm ?? 4.8) * 1e-3;
+  // where there is a pocket behind it, the rail's top may sit lower than under the wall. No
+  // measurement says it does: it is level with the rest of the rail. (A fit once lowered it to 4.8 mm
+  // while the pocket posts were wrongly turning rail rides back; with the posts fixed, 4.8 mm made a
+  // lone flat-tip top run itself into a pocket in 9 of 40 launches, 5.5 mm in 2 of 40.)
+  const exitZ1 = hRim + (opts.exitTopMm ?? 5.5) * 1e-3;
   const pocketZ = hRim - 0.03;
   const pocketOuter = R + 0.055; // a 48 mm top fits wholly inside a pocket
   const ceilZ = hRim + 0.08; // underside of the clear cover
@@ -58,13 +61,23 @@ export function makeXtremeStadium(opts = {}) {
   // of a real stadium (flat middle section with a ramp at each end).
   const notchDepth = 0.019, notchFlat = 6.5 * DEG, notchRamp = 6 * DEG;
 
+  // Posts between the pockets and at their outer ends. They divide the pockets below the rail; they
+  // do not stand up beside it. Tracked real footage has tops riding the rail at 169 to 182 mm from the
+  // centre straight past the post between the Xtreme and Over pockets, with their blades over the
+  // pocket. Before 2026-12-08 the solver treated them as endless columns, which turned every rail ride
+  // back there. They are now drawn only (up to the rail's top face): a top riding the rail passes over
+  // them, one that drops into a pocket is held by the pocket, and the ends of the doorway over the
+  // exits are faces of the wall (world.js). Making them solid only below the rail's top was tried and
+  // threw tops falling onto one sideways, because the post appeared inside the top all at once.
+  // `postsBelowRail: false` brings back the old solid columns, for comparisons only.
   const posts = [];
   for (const sgn of [-1, 1]) {
     const pd = sgn * (xHalf + divider / 2);
-    posts.push({ x: (R + 0.014) * Math.sin(pd), y: -(R + 0.014) * Math.cos(pd), r: 0.007 });
+    posts.push({ x: (R + 0.014) * Math.sin(pd), y: -(R + 0.014) * Math.cos(pd), r: 0.007, top: railZ1 });
     const pe = sgn * (overEnd + 2.5 * DEG);
-    posts.push({ x: (R + wallOff + 0.004) * Math.sin(pe), y: -(R + wallOff + 0.004) * Math.cos(pe), r: 0.008 });
+    posts.push({ x: (R + wallOff + 0.004) * Math.sin(pe), y: -(R + wallOff + 0.004) * Math.cos(pe), r: 0.008, top: railZ1 });
   }
+  const solidPosts = opts.postsBelowRail === false ? posts : [];
 
   const railRho = (psiAbs) => {
     const d = Math.PI - psiAbs;
@@ -83,7 +96,7 @@ export function makeXtremeStadium(opts = {}) {
 
   return {
     kind: 'xtreme', R, rRidge, hRim, wallOff, ledgeW, pocketZ, pocketOuter, ceilZ,
-    xHalf, divider, overEnd, railZ0, railZ1, exitZ1, posts, rMinRail,
+    xHalf, divider, overEnd, railZ0, railZ1, exitZ1, posts, solidPosts, rMinRail,
     notch: { depth: notchDepth, flat: notchFlat, ramp: notchRamp },
     frictionScale: opts.frictionScale ?? 1,
     railGrip: opts.railGrip ?? 1,
@@ -150,7 +163,7 @@ export function makeXtremeStadium(opts = {}) {
 // Infinite flat floor without walls, for isolated solver tests.
 export function makePlane(opts = {}) {
   return {
-    kind: 'plane', R: Infinity, hRim: 0, railZ0: 1, railZ1: 1, posts: [], ceilZ: Infinity,
+    kind: 'plane', R: Infinity, hRim: 0, railZ0: 1, railZ1: 1, posts: [], solidPosts: [], ceilZ: Infinity,
     frictionScale: opts.frictionScale ?? 1, railGrip: 1, pocketZ: 0,
     floor(x, y, out) { out.h = 0; out.hx = 0; out.hy = 0; out.ledge = false; },
     boundary() {},

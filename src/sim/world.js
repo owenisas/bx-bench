@@ -330,7 +330,11 @@ export class World {
         // top came down onto the rail from above: the top face carries it (floor
         // contact above), the toothed face does not push it sideways.
         const vDepth = zTop - (gz - gr.half);
-        if (pen > 0 && pen < Math.max(0.003, vDepth) && gz + gr.half > st.railZ0 && vDepth > 0) {
+        // At a pocket the rail is a thin wall: a gear whose centre is past its middle is on the
+        // pocket side, dropping in, and the inner face cannot push it back into the stadium. (It
+        // used to, harder the further the top had fallen, and threw it back at several m/s.)
+        const behind = B.exit && B.dGear > st.ledgeW / 2;
+        if (!behind && pen > 0 && pen < Math.max(0.003, vDepth) && gz + gr.half > st.railZ0 && vDepth > 0) {
           const nx = B.nx, ny = B.ny;
           const qx = gx - nx * gr.r, qy = gy - ny * gr.r, qz = gz;
           const rx = qx - b.px, ry = qy - b.py, rz = qz - b.pz;
@@ -358,7 +362,7 @@ export class World {
         if (!engaged && pz0 < zTop - 0.001) {
           st.boundary(px0, py0, B);
           const pen = B.dGear + t0.a + t0.rho;
-          if (pen > 0 && pen < Math.max(0.003, zTop - pz0)) {
+          if (!(B.exit && B.dGear > st.ledgeW / 2) && pen > 0 && pen < Math.max(0.003, zTop - pz0)) {
             const rx = px0 - b.px, ry = py0 - b.py, rz = pz0 - b.pz;
             const vin = (b.vx + wy * rz - wz * ry) * B.nx + (b.vy + wz * rx - wx * rz) * B.ny;
             const N = Math.min(80, this.kWall * pen - this.cWall * vin);
@@ -397,6 +401,25 @@ export class World {
           const d = B.dBody + L.outline.rMax;
           if (d > 0) { pen = d; nx = B.bnx; ny = B.bny; }
         }
+        // The two sides of the doorway over the exits, where the wall behind the rail ends: a
+        // radial face from the wall line out to the pocket's outer wall. Without it a top out
+        // over a pocket that drifted sideways past the edge found itself deep inside the wall all
+        // at once and was thrown back at 15 m/s (the old full-height end posts hid this).
+        if (!below && B.r > st.R + st.wallOff - L.outline.rMax) {
+          const a = (B.psi >= 0 ? 1 : -1) * st.overEnd, ux = Math.sin(a), uy = -Math.cos(a);
+          const r0 = st.R + st.wallOff, t = Math.max(r0, Math.min(st.pocketOuter, cx * ux + cy * uy));
+          const dx = cx - t * ux, dy = cy - t * uy, d = Math.hypot(dx, dy);
+          if (d > 1e-9) {
+            if (Math.abs(B.psi) > st.overEnd && B.r > r0) {
+              // already inside the wall's end: back out through the face if that is the short way
+              const pp = L.outline.rMax + d;
+              if (pp < pen) { pen = pp; nx = -dx / d; ny = -dy / d; }
+            } else {
+              const pp = L.outline.rMax - d;
+              if (pp > pen) { pen = pp; nx = dx / d; ny = dy / d; }
+            }
+          }
+        }
         if (below && B.r > st.R) {
           // pocket side walls keep a fallen top from sliding under the rail wall
           const lim = st.overEnd - L.outline.rMax / B.r;
@@ -406,7 +429,7 @@ export class World {
             nx = -sgn * Math.cos(B.psi); ny = -sgn * Math.sin(B.psi);
           }
         }
-        const posts = st.posts;
+        const posts = st.solidPosts; // empty: the pocket posts are drawn only (stadium.js)
         for (let k = 0; k < posts.length; k++) {
           const p = posts[k];
           const dx = cx - p.x, dy = cy - p.y;

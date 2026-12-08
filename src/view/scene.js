@@ -167,17 +167,19 @@ function buildStadium(st) {
       g.add(lab);
       zones[name] = { mat, base: 0.12, t: -1 };
     }
-    // walls between the zones and at both ends
+    // walls between the zones and at both ends; they start behind the lane a top's blade sweeps
+    // when it rides the rail past the pockets (posts below the rail top divide the pockets there)
     for (const a of [-o1, -(st.xHalf + st.divider / 2), st.xHalf + st.divider / 2, o1]) {
-      const len = r1 - st.R - 0.012, finGeo = new THREE.BoxGeometry(0.004, wallTop - deckZ, len), fin = new THREE.Mesh(finGeo, frost), finEdge = new THREE.LineSegments(new THREE.EdgesGeometry(finGeo), edgeMat);
-      const r = st.R + 0.012 + len / 2;
+      const fin0 = st.R + st.wallOff + 0.006;
+      const len = r1 - fin0, finGeo = new THREE.BoxGeometry(0.004, wallTop - deckZ, len), fin = new THREE.Mesh(finGeo, frost), finEdge = new THREE.LineSegments(new THREE.EdgesGeometry(finGeo), edgeMat);
+      const r = fin0 + len / 2;
       fin.position.set(r * Math.sin(a), deckZ + (wallTop - deckZ) / 2, r * Math.cos(a));
       fin.rotation.y = a; fin.renderOrder = 6;
       finEdge.position.copy(fin.position); finEdge.rotation.y = a; finEdge.renderOrder = 7;
       g.add(fin, finEdge);
     }
     for (const p of st.posts) {
-      const h = st.hRim + 0.02 - deckZ;
+      const h = Math.min(p.top, st.hRim + 0.02) - deckZ; // as tall as the solver's post
       const c = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.8, p.r, h, 20), body);
       c.position.copy(V(p.x, p.y, deckZ + h / 2));
       c.castShadow = true; c.receiveShadow = true;
