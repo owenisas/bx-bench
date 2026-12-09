@@ -217,6 +217,24 @@ Checks (scripts in `scratch/pocket-post/`):
 
 Rail rides now carry on around the front, knock-outs come from riding the rail into a pocket as they do on film, and three of the four clips moved closer. Hells Scythe against Wizard Arrow did not: Wizard Arrow still wins most rounds there by out-spinning.
 
+## Stamina tops stood still (2026-12-09)
+
+A player on r/BeybladeX wrote that the stadium "seems to be a flat surface", so stamina builds "just sit near where they're launched". Measured the same way on film and in the simulator (`scratch/floor/stamina_motion.py`: the ball-tip Wizard Arrow in clips A and C, only while the attacker is more than 80 mm away), the simulated top barely moved:
+
+| Wizard Arrow, by distance from the centre | 30-60 mm | 60-90 mm | 90-120 mm | 120-150 mm |
+|---|---|---|---|---|
+| filmed: speed, time still | 0.18 m/s, 13 % | 0.19 m/s, 21 % | 0.24 m/s, 24 % | 0.06 m/s, 46 % |
+| before: speed, time still | 0.01 m/s, 83 % | 0.02 m/s, 61 % | 0.02 m/s, 65 % | 0.00 m/s, 88 % |
+| now: speed, time still | 0.09 m/s, 25 % | 0.13 m/s, 14 % | 0.17 m/s, 8 % | 0.12 m/s, 20 % |
+
+The cause was not mainly the floor. The tip's rolling resistance was 0.1 of the load, a value fitted when the floor was a steep dish to stop tops wandering; on the measured, flatter floor it held a ball-tip top dead. 0.1 is what a tyre loses on sand; hard plastic rolling on hard plastic loses around 0.01, and that is the value now. Tried and scored against the same filmed motion (lower is closer): as it was, 243; a floor 2.5 times deeper in the middle, matching the ruler measurement, with the old resistance, 151; resistance 0.01, 63; none at all, 56. The deeper floor did not help once the resistance was fixed (68), so the floor stays as it was and the disagreement with the ruler measurement stays open.
+
+Other checks: a lone top behaves as before (Flat 72 s, Ball 89 s, Taper 90 s, Needle 98 s; one Flat of 80 launches left the stadium), no kick over 8 m/s in 300 random battles, and against the filmed outcomes (`tools/calibrate.mjs`, 100 rounds per clip) the total mismatch fell from 135 to 71: A 16.4 to 9.0 (median round 30 to 17.5 s, filmed 10), B 5.8 to 9.1 (28 to 9.4 s, filmed 14), C 107.7 to 47.8 (39 to 26 s, filmed 10), D unchanged at 5.4. Stamina tops that keep moving meet the attacker more often, which was the main thing still wrong with Hells Scythe against Wizard Arrow. A lone ball-tip top now drifts in toward the middle and settles there, still for about two thirds of its first 20 s.
+
+**Defense and balance tops.** Rolling resistance acts on a tip standing on a point or a round end, so the change reaches ball, needle, high needle, spike, point, gear point, unite and zap: all four defense tops and four of the six balance tops. Flat, taper, rush and hexa are untouched. Knight Shield (needle) against clip B, scored the same way: 500 before, 205 now. Alone, none of the defense or balance tops leaves the stadium before or after (20 launches each), spin times barely move (Rhino Horn 82 to 76 s, Hells Nether 151 to 142 s), and they drift further before settling.
+
+**What is still off: the floor's depth.** On film Knight Shield drifts in and spends 38 % of its time within 30 mm of the centre; here 4.5 %. A floor deeper in the middle fixes that: the ruler-measured depth (pan and bank slopes 2.5 times, ridge 18 mm) gives 21 %, and with the new resistance scores the four tracked tops at 338 against 413 on today's floor (doubling the slopes: 340), and the filmed outcomes at 38 (doubling: 32) against 71. But a lone flat-tip top then knocks itself out in 10 of 20 launches (doubling: 7 of 20; taper 8 of 20), which a lone top launched normally should almost never do, so the floor stays as it is. Probably the depth is right and the shape is not (a steep bank at 80 to 110 mm is a guess); a real profile measurement would settle it.
+
 ## Comparing with real footage
 
 `tools/video/track.py` tracks two tops by colour in fixed-camera footage and writes their paths in stadium coordinates. `tools/export_traces.mjs` writes simulated battles in the same shape, `tools/video/metrics.py` computes the same motion statistics for both, and `tools/video/compare.py` prints them side by side. `tools/sweep.mjs` shows how the outcome mix moves with a tuning value.

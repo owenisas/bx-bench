@@ -68,7 +68,7 @@ async function evaluate(p, verbose = false) {
   return loss;
 }
 
-const start = { rpm: 8000, delay: 1.8, drift: 0.3, grip: 1, kTop: 3.5e5, lockScale: 1, lockTau: 0.02, crr: 0.1, crrFlat: 0, railTopMm: 5.5, exitTopMm: 5.5, cRail: 95, rimMm: 3.2, hubMm: 17, ...(process.env.BX_START ? JSON.parse(process.env.BX_START) : {}) };
+const start = { rpm: 8000, delay: 1.8, drift: 0.3, grip: 1, kTop: 3.5e5, lockScale: 1, lockTau: 0.02, crr: 0.01, crrFlat: 0, railTopMm: 5.5, exitTopMm: 5.5, cRail: 95, rimMm: 3.2, hubMm: 17, ...(process.env.BX_START ? JSON.parse(process.env.BX_START) : {}) };
 const GRID = process.env.BX_GRID ? JSON.parse(process.env.BX_GRID) : { exitTopMm: [3, 4.2, 5.5], lockScale: [0.6, 1, 1.6], lockTau: [0.004, 3], crrFlat: [0.1, 0.3, 0.6], crr: [0.06, 0.1, 0.16], kTop: [2e5, 3.5e5, 5e5], rpm: [6500, 8000, 9500] };
 
 let best = { ...start }, bestLoss = await evaluate(best, true);

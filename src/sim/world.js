@@ -39,7 +39,10 @@ export class World {
     // The burst lock gives a little with every hard hit and only slowly settles back, so a top
     // usually bursts after several hits, not on the first one (footage: bursts come about 10 s in).
     this.lockTau = opts.lockTau ?? 0.02;
-    this.crr = opts.crr ?? 0.1; // rolling resistance of the tip, as a share of the load
+    // rolling resistance of the tip, as a share of the load: about what hard plastic rolling on hard
+    // plastic loses. It was 0.1 (sand under a tyre) when the floor was a steep dish; on the measured
+    // floor that held a ball-tip top dead still, where the filmed one keeps moving (2026-12-09).
+    this.crr = opts.crr ?? 0.01;
     this.crrFlat = opts.crrFlat ?? 0; // share of it that a flat tip feels
     this._hit = { open: false, t0: 0, last: 0, j: 0, peak: 0 };
     this.cRail = opts.cRail ?? 95; // meshing teeth do not bounce: close to critical damping
@@ -303,7 +306,7 @@ export class World {
       // Rolling resistance of the tip: a real tip sits on a small patch, not a point, and loses
       // travel energy as that patch rolls over the floor. Without it a ball tip settles into
       // rolling without slipping and wanders for ever; with it the top slows, slips again and
-      // is righted by the slip. Strength fitted to footage (how still a ball-tip top sits).
+      // is righted by the slip. Strength: a hard-plastic value, 0.01 of the load (see the constructor).
       if (g.kind === 'tip' && this.crr > 0) {
         const vh = Math.hypot(b.vx, b.vy);
         // a flat tip mostly slides on its edge, so it rolls far less than a rounded one
