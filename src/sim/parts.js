@@ -1,8 +1,9 @@
-// Part data: twelve Basic Line blades, two Unique Line blades from the UX-21
-// set (Silver Wolf with a free-turning ring, Wyvern Hover), three Unique Line
-// blades with a ratchet built in (UX-19 Bullet Griffon splits in two, UX-20
-// Glory Valkyrie has a sprung ring, UX-21 Hells Nether sets its ring at two
-// heights), nine ratchets, fourteen bits.
+// Part data: fourteen Basic Line blades (BX-52 Luster Dragoon spins left), two
+// Unique Line blades from the UX-21 set (Silver Wolf with a free-turning ring,
+// Wyvern Hover), three Unique Line blades with a ratchet built in (UX-19 Bullet
+// Griffon splits in two, UX-20 Glory Valkyrie has a sprung ring, UX-21 Hells
+// Nether sets its ring at two heights), four Custom Line tops modelled as one
+// blade each, thirteen ratchets, eighteen bits.
 //
 // Provenance
 // - massG: contributor weigh-ins from the BeyBase part weight database (mean
@@ -137,12 +138,37 @@ export const BLADES = Object.fromEntries([
       ],
     },
   }),
+
+  // Added 2026-12-12: the newest releases, most of them limited or sold by lottery. Weights from kyoganken
+  // (weight1.htm) unless noted; stats are Takara Tomy's printed figures, quoted by obakeblader.com and
+  // beycommunity.com. Custom Line (CX) tops come apart into a lock chip, an over blade, a metal blade and an
+  // assist blade. Here each is one blade with the parts' summed weight and stats, the photo of the assembled
+  // top as its outline, and `cx` holding the letters the over and assist blades add to the name.
+  // BX-54 Sieg Superion, 2026-11-21 (booster, lottery at many shops). Blade weight is a fan weigh-in (39.6 g,
+  // obakeblader; kyoganken has none yet), 49.5 mm across (okuyama3093.com).
+  blade('siegSuperion', 'Sieg Superion', 'BX-54', 'Balance', 39.6, 24.75, [38, 35, 27], 'Metal all the way to the centre: large upper blades on top to attack, counter blades below to defend.', '#c9b02a', { slopeDeg: 18 }),
+  // BX-52 Luster Dragoon, 2026-10-10: the first left-spin blade with metal to the centre, and the heaviest
+  // here (42.9 g). Its weight sits off centre; this model spreads it evenly (ESTIMATE).
+  blade('lusterDragoon', 'Luster Dragoon', 'BX-52', 'Attack', 42.9, 25.0, [75, 15, 10], 'Left spin. A heavy two-bladed attacker that scoops the other top up from low down.', '#6a2fa0', { spinDir: -1, slopeDeg: 20 }),
+  // CX-13 Bahamut Blitz BK: lock chip 1.7 + over blade Break 3.8 + metal blade Blitz 29.7 + assist Knuckle 4.9 g.
+  // Every part has one heavy blade; lined up they make one stacked strike point (not modelled: weight spread evenly).
+  blade('bahamutBlitz', 'Bahamut Blitz', 'CX-13', 'Attack', 40.1, 25.5, [65, 20, 15], 'Five-bladed parts, each with one oversized blade. Lined up, they stack into a single heavy strike point.', '#d02a7a', { cx: 'BK', thicknessMm: 10.0 }),
+  // CX-00 Bahamut Blitz BK, Metal Coat: Black, B4 Store only, first sold at GP FINAL 2026 (2026-12-26). Same parts, recoloured.
+  blade('bahamutBlitzB4', 'Bahamut Blitz Black', 'CX-00', 'Attack', 40.1, 25.5, [65, 20, 15], 'The B4 Store limited Bahamut Blitz in metal coat black. Same parts and weights as CX-13.', '#c8901c', { cx: 'BK', thicknessMm: 10.0 }),
+  // CX-00 Valkyrie Volt S, app and event limited (gunmetal version 2026-11-05; the presale sold out). Metal lock
+  // chip 5.6 + main blade Volt 31.2 + assist Slash 4.6 g. The heavy chip sits near the axis, so the gyration
+  // ratio is lower than other attackers (0.62: the chip at about 7 mm, the rest at 0.66 of the radius).
+  blade('valkyrieVolt', 'Valkyrie Volt', 'CX-00', 'Attack', 41.4, 26.0, [65, 25, 25], 'A metal lock chip on a three-bladed smash blade. The heaviest lock chip made, with its weight close to the centre.', '#b8202e', { cx: 'S', thicknessMm: 10.0, gyration: 0.62 }),
+  // CX-00 Tiga Rage FT, Ultraman Tiga collaboration, sold only at B4 and Ultraman shops (2026-09-12). Lock chip
+  // 1.7 + over blade Flow 3.7 + metal blade Rage 27.1 + assist Turn 5.9 g. Turn flips between an upward and a
+  // downward contact face; only the default face is modelled.
+  blade('tigaRage', 'Tiga Rage', 'CX-00', 'Balance', 38.4, 25.75, [25, 25, 50], 'Two smooth curved blades that turn hits aside and keep their spin, with a flip-over assist blade.', '#2c3e9a', { cx: 'FT', thicknessMm: 10.0, gyration: 0.69 }),
 ].map((b) => [b.id, b]));
 
 // `gyrationMm`: where the ratchet's weight sits, as a radius (11.5 mm unless the part says otherwise)
 const ratchet = (id, massG, prongs, heightMm, radiusMm, valleyMm, stats, color, extra = {}) => ({
   id, name: id, massG, prongs, heightMm, radiusMm, valleyMm, stats, color,
-  note: `${prongs} sides, sets the blade ${heightMm === 6 ? 'low' : heightMm === 7 ? 'at mid height' : 'high'}.`, ...extra,
+  note: `${prongs} sides, sets the blade ${heightMm <= 6 ? 'low' : heightMm === 7 ? 'at mid height' : 'high'}.`, ...extra,
 });
 export const RATCHETS = Object.fromEntries([
   ratchet('3-60', 6.33, 3, 6.0, 16.8, 13.4, [15, 9, 6], '#27408f'),
@@ -156,6 +182,12 @@ export const RATCHETS = Object.fromEntries([
   // others ("large diameter, more centrifugal force"): its 41 mm width is read off the official side render (ESTIMATE).
   ratchet('9-70', 6.3, 9, 7.0, 16.1, 15.0, [13, 10, 7], '#2ab3c8'),
   ratchet('8-80', 8.2, 8, 8.0, 20.5, 19.6, [8, 9, 13], '#e7eae4', { gyrationMm: 12.9 /* an ordinary ratchet plus 1.3 g at about 18.5 mm */, note: '8 sides, sets the blade high. Wider and heavier than the others, with its weight further out.' }),
+  // Added 2026-12-12 with the new tops. Weights: kyoganken. Widths follow the ratchets above by prong count (ESTIMATE).
+  ratchet('4-70', 6.5, 4, 7.0, 16.6, 13.6, [11, 12, 7], '#8a2030'),
+  ratchet('6-60', 6.2, 6, 6.0, 16.3, 14.6, [14, 8, 8], '#3a2a6a', { note: '6 sides in two alternating shapes, sets the blade low.' }),
+  ratchet('1-50', 5.7, 1, 5.0, 17.5, 13.0, [17, 9, 4], '#2a2a32', { note: 'One large side, sets the blade lower than any other ratchet here.' }),
+  // 0-70: round, no sides to catch a hit from the side; three stubs point down (not modelled).
+  ratchet('0-70', 7.0, 0, 7.0, 16.2, 16.2, [3, 13, 14], '#c9b02a', { note: 'Round with no sides, so a hit from the side slides off. Sets the blade at mid height.' }),
 ].map((r) => [r.id, r]));
 
 // Friction: `mu` for a rounded contact (ball, needle, point), `muFlat` for a tip riding on the edge of a flat.
@@ -193,6 +225,15 @@ export const BITS = Object.fromEntries([
   // The ten-tooth gear is treated like any other: tooth count is not modelled.
   bit('rush', 'Rush', 'R', 'Attack', 2.0, 12.3, 'rush', [{ z: 0.4, a: 2.9, rho: 0.4, patch: 0.3 }], [40, 10, 20, 30, 80], 'A thin flat under a ten-tooth gear. A little narrower than Flat, so it drives the top a little less hard.', '#2a2a30', { teeth: 10 }),
   bit('spike', 'Spike', 'S', 'Defense', 1.99, 12.3, 'spike', [{ z: 0.45, a: 0, rho: 0.45, patch: 0.15 }, { z: 3.0, a: 2.4, rho: 0.4, patch: 0.3 }], [10, 45, 35, 10, 30], 'The thinnest point: stays in the centre of the stadium.', '#a8d530'),
+  // Added 2026-12-12. Weights and stand-out heights: kyoganken (Low Point: 1 mm below Point, per Takara Tomy, and a fan weigh-in).
+  // `spiral`: a flat tip whose edge is cut into angled teeth grips harder in the spin direction the teeth face
+  // (1 right, -1 left) and slides more the other way. The 1.3x / 0.9x grip split is an ESTIMATE.
+  bit('lowPoint', 'Low Point', 'LP', 'Balance', 2.1, 11.4, 'point', POINT, [30, 15, 30, 25, 80], 'Point, 1 mm lower: calm on its nub in the centre, quick on its flat out by the rail.', '#c9302c'),
+  // Ignition: a hollow tube 11 mm across whose rim is cut into eight lugs, 2 mm lower than standard, 16-tooth wide gear
+  // (beycommunity.com, xciclopedia.com). The lugs grip harder than a plain flat (ESTIMATE).
+  bit('ignition', 'Ignition', 'I', 'Attack', 2.4, 10.0, 'flat', [{ z: 0.4, a: 5.1, rho: 0.4, patch: 0.3 }], [50, 15, 5, 30, 80], 'A wide hollow tube with a toothed rim, 2 mm low: the fastest tip there is, and the shortest-lived.', '#e0a020', { teeth: 16, gearRadiusMm: 7.0, gearZ0Mm: 3.0, muFlat: 0.13 }),
+  bit('vortex', 'Vortex', 'V', 'Attack', 2.1, 12.3, 'flat', [{ z: 0.4, a: 3.0, rho: 0.4, patch: 0.3 }], [45, 10, 5, 40, 80], 'A star-shaped flat whose points face right: more grip on a right-spin top.', '#3a5ad0', { spiral: 1 }),
+  bit('lowCyclone', 'Low Cyclone', 'LC', 'Attack', 2.1, 11.4, 'flat', [{ z: 0.4, a: 2.8, rho: 0.4, patch: 0.3 }], [45, 5, 5, 45, 80], 'Cyclone, 1 mm lower: a star-shaped flat whose points face left, made for left spin.', '#2a3a8a', { spiral: -1 }),
 ].map((b) => [b.id, b]));
 
 // Shared by all bits (estimates): the gear ring that meshes with the rail,
@@ -218,6 +259,12 @@ export const STOCK = {
   bulletGriffon: { blade: 'bulletGriffon', ratchet: '3-60', bit: 'hexa' }, // the ratchet entry is unused: it is built into the blade
   gloryValkyrie: { blade: 'gloryValkyrie', ratchet: '3-60', bit: 'lowFlat' },
   hellsNether: { blade: 'hellsNether', ratchet: '3-60', bit: 'zap' },
+  siegSuperion: { blade: 'siegSuperion', ratchet: '0-70', bit: 'lowPoint' },
+  lusterDragoon: { blade: 'lusterDragoon', ratchet: '6-60', bit: 'lowCyclone' },
+  bahamutBlitz: { blade: 'bahamutBlitz', ratchet: '1-50', bit: 'ignition' },
+  bahamutBlitzB4: { blade: 'bahamutBlitzB4', ratchet: '1-50', bit: 'ignition' },
+  valkyrieVolt: { blade: 'valkyrieVolt', ratchet: '4-70', bit: 'vortex' },
+  tigaRage: { blade: 'tigaRage', ratchet: '3-60', bit: 'taper' },
 };
 
 // A blade with its ratchet built in takes no separate ratchet. The build still
@@ -233,7 +280,7 @@ export const bladeStats = (blade, mode) => (blade.expand && blade.expand.modes &
 
 export function buildName(build) {
   const blade = BLADES[build.blade];
-  return blade.integrated ? `${blade.name} ${BITS[build.bit].short}` : `${blade.name} ${RATCHETS[build.ratchet].name}${BITS[build.bit].short}`;
+  return blade.integrated ? `${blade.name} ${BITS[build.bit].short}` : `${blade.name} ${blade.cx || ''}${RATCHETS[build.ratchet].name}${BITS[build.bit].short}`;
 }
 
 export function allBuilds() {

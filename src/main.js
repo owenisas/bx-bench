@@ -8,6 +8,10 @@ import { buildBeyMesh, poseBey, scatterParts, twistRing, disposeBeyMesh, setText
 import { createInspector, SLOTS } from './view/inspector.js';
 import { createSfx } from './audio/sfx.js';
 import { t, ta, esc, num, unit, plural, partName, buildLabel, LANGS, getLang, setLang, onLangChange, applyStatic } from './i18n/index.js';
+import { inject } from '@vercel/analytics';
+
+// Vercel Web Analytics: anonymous page-view counts, no cookies. Development builds only log to the console.
+inject();
 
 const REC_HZ = 240, STRIDE = 9;
 const POINTS = { spin: 1, over: 2, burst: 2, xtreme: 3 };

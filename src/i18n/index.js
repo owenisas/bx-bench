@@ -113,7 +113,7 @@ export const typeName = (type) => find(current, `types.${type}`) ?? type;
 // Same format as buildName() in sim/parts.js, with the localized blade name.
 export function buildLabel(build) {
   const blade = BLADES[build.blade], bladeName = partName('blade', blade), bit = BITS[build.bit];
-  const name = blade.integrated ? `${bladeName} ${bit.short}` : `${bladeName} ${RATCHETS[build.ratchet].name}${bit.short}`;
+  const name = blade.integrated ? `${bladeName} ${bit.short}` : `${bladeName} ${blade.cx || ''}${RATCHETS[build.ratchet].name}${bit.short}`;
   // a blade set by hand to other than its usual setting says so (Hells Nether with its ring low)
   const mode = modeOf(build);
   return mode ? t(`mode.${blade.id}.inName.${mode}`, { name }, name) : name;

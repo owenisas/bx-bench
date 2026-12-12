@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-06
 
-A browser simulator for Beyblade X tops in the BX-10 Xtreme Stadium. Each player picks one of seventeen blades (twelve Basic Line blades and five Unique Line blades: UX-19 Bullet Griffon splits in two during battle, UX-20 Glory Valkyrie has a sprung ring, UX-21 Hells Nether sets its ring high or low, Silver Wolf carries a free-turning ring, Wyvern Hover presses attackers down), nine ratchets and fourteen bits (1,806 builds), or starts from one of the seventeen stock combinations, sets launch speed, lean and landing spot, and launches. The battle is computed by a rigid-body solver, then played back in 3D with slow motion, a scrubbable timeline and the path each top took.
+A browser simulator for Beyblade X tops in the BX-10 Xtreme Stadium. Each player picks one of twenty-three blades (fourteen Basic Line blades including the left-spin Luster Dragoon, five Unique Line blades: UX-19 Bullet Griffon splits in two during battle, UX-20 Glory Valkyrie has a sprung ring, UX-21 Hells Nether sets its ring high or low, Silver Wolf carries a free-turning ring, Wyvern Hover presses attackers down; and four Custom Line tops: Bahamut Blitz, its B4 Store black version, Valkyrie Volt and Tiga Rage), thirteen ratchets and eighteen bits (4,734 builds), or starts from one of the twenty-three stock combinations, sets launch speed, lean and landing spot, and launches. The battle is computed by a rigid-body solver, then played back in 3D with slow motion, a scrubbable timeline and the path each top took.
 
 Fan project. Not affiliated with Takara Tomy or Hasbro.
 
@@ -176,7 +176,7 @@ Every estimate is marked in `src/sim/parts.js` and `src/sim/stadium.js`.
 4. A dash builds real speed, stays below the gear's rolling speed and costs spin.
 5. Swapping Flat for Ball on the same top: the flat tip travels more than three times as far, three times as fast, and stops sooner.
 6. Swapping a -60 ratchet for a -80 raises the blade 2 mm and the centre of mass with it.
-7. All 1,806 builds assemble, and a sample of them survives a battle without non-finite values.
+7. All 4,734 builds assemble, and a sample of them survives a battle without non-finite values.
 8. Same seed, same battle. Different seed, different draw.
 9. Spread stays inside its limits and can be switched off.
 10. Pocket, Xtreme pocket and spin-out are told apart.
@@ -234,6 +234,41 @@ Other checks: a lone top behaves as before (Flat 72 s, Ball 89 s, Taper 90 s, Ne
 **Defense and balance tops.** Rolling resistance acts on a tip standing on a point or a round end, so the change reaches ball, needle, high needle, spike, point, gear point, unite and zap: all four defense tops and four of the six balance tops. Flat, taper, rush and hexa are untouched. Knight Shield (needle) against clip B, scored the same way: 500 before, 205 now. Alone, none of the defense or balance tops leaves the stadium before or after (20 launches each), spin times barely move (Rhino Horn 82 to 76 s, Hells Nether 151 to 142 s), and they drift further before settling.
 
 **What is still off: the floor's depth.** On film Knight Shield drifts in and spends 38 % of its time within 30 mm of the centre; here 4.5 %. A floor deeper in the middle fixes that: the ruler-measured depth (pan and bank slopes 2.5 times, ridge 18 mm) gives 21 %, and with the new resistance scores the four tracked tops at 338 against 413 on today's floor (doubling the slopes: 340), and the filmed outcomes at 38 (doubling: 32) against 71. But a lone flat-tip top then knocks itself out in 10 of 20 launches (doubling: 7 of 20; taper 8 of 20), which a lone top launched normally should almost never do, so the floor stays as it is. Probably the depth is right and the shape is not (a steep bank at 80 to 110 mm is a guess); a real profile measurement would settle it.
+
+## New tops: the latest releases (2026-12-12)
+
+Six tops were added, chosen as the newest releases and the ones that are hard to buy (lottery sales, shop or event limited):
+
+| Top | Code | How it was sold | Stock build |
+| --- | --- | --- | --- |
+| Sieg Superion | BX-54, 2026-11-21 | booster, lotteries at many shops | 0-70 LP |
+| Luster Dragoon | BX-52, 2026-10-10 | starter, the first left-spin metal-to-centre blade | 6-60 LC |
+| Bahamut Blitz | CX-13, 2026-03-28 | starter, sold out on release | BK 1-50 I |
+| Bahamut Blitz Black | CX-00, 2026-12-26 | B4 Store only, first sold at GP FINAL 2026 | BK 1-50 I |
+| Valkyrie Volt (gunmetal) | CX-00, 2026-11-05 | app and event limited, presale sold out | S 4-70 V |
+| Tiga Rage | CX-00, 2026-09-12 | Ultraman collaboration, B4 and Ultraman shops only | FT 3-60 T |
+
+New parts: ratchets 0-70, 1-50, 4-70 and 6-60, and bits Low Point, Ignition, Vortex and Low Cyclone (now 23 blades, 13 ratchets, 18 bits, 4,734 builds).
+
+Sources:
+- Weights, gauge diameters and bit stand-out heights: kyoganken (`weight1.htm`). Sieg Superion's blade weight is a fan weigh-in (39.6 g, obakeblader), because kyoganken has no figure yet.
+- Stats: Takara Tomy's printed figures as quoted by obakeblader and beycommunity.
+- Photos: the official product pages. Each blade is baked from its assembled top view (`_01`), and the 6-60, 0-70 and 1-50 faces from their ratchet photos.
+
+How they are modelled, and what is estimated:
+- **Custom Line tops.** Each is one blade carrying the summed weight and stats of its lock chip, over blade, metal blade and assist blade; the parts cannot be swapped separately. The over and assist letters go into the name (`cx`). Valkyrie Volt's metal lock chip (5.6 g near the axis) lowers its gyration ratio to 0.62.
+- **Left spin.** A blade can set `spinDir: -1` (Luster Dragoon). The solver already took spin direction from the actual angular momentum for bursts, rail teeth and contacts, so only the launch needed it.
+- **Spiral bits.** Vortex (teeth facing right) and Low Cyclone (teeth facing left) grip 1.3 times harder when the top spins the way their teeth face, and 0.9 times the other way (ESTIMATE).
+- **Ignition.** Modelled as a flat 10.2 mm across, 2 mm low, with a wide 16-tooth gear and more grip than Flat (ESTIMATE).
+- **Not modelled:** the off-centre weight of Luster Dragoon and Bahamut Blitz (spread evenly here); Tiga Rage's flip-over assist blade (default face only); 0-70's three downward stubs.
+- **Estimated widths and faces.** Ratchet widths follow the other ratchets by prong count (ESTIMATE). There is no 4-70 photo on file, so its face is the 4-60's, tinted.
+- **Not yet added:** UX-22 Vanish Lucifer and BX-55's Horus Shatter, because they release on 2026-12-26 and have no measured weights yet.
+
+Checks (a local script, 20 seeds each, launched alone at 9,000 rpm):
+- **Stay in the stadium:** Sieg Superion, Valkyrie Volt and Luster Dragoon stayed in nearly every run. Tiga Rage left in 4 of 20 runs.
+- **Bahamut Blitz on Ignition left in 10 of 20.** Reviews describe Ignition as prone to self knock-outs; this may still be too often.
+- **Left spin:** Luster Dragoon spins the opposite way and winds down normally.
+- **Battles against Dran Sword, Wizard Arrow and Knight Shield:** finishes are a mix of knock-outs, bursts and spin finishes. No speed went above 7.2 m/s.
 
 ## Comparing with real footage
 

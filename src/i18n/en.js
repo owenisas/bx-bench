@@ -4,7 +4,7 @@
 export default {
   page: {
     title: 'BX Bench: a physics test bench for Beyblade X starters',
-    description: 'Swap seventeen blades, nine ratchets and fourteen bits on Beyblade X tops and launch them in a physically simulated Xtreme Stadium.',
+    description: 'Swap twenty-three blades, thirteen ratchets and eighteen bits on Beyblade X tops and launch them in a physically simulated Xtreme Stadium.',
     brand: 'BX Bench',
     disclaimer: 'Fan-made simulator. Not affiliated with Takara Tomy or Hasbro.',
     repo: 'GitHub',

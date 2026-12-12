@@ -109,13 +109,15 @@ function gearOf(bit, zcm) {
   const gz0 = bit.gearZ0Mm ?? GEAR.z0Mm, r = (bit.gearRadiusMm ?? GEAR.radiusMm) * MM;
   return { r, z: ((gz0 + GEAR.z1Mm) / 2) * MM - zcm, half: ((GEAR.z1Mm - gz0) / 2) * MM, clutchForce: (GEAR.clutchTorque * (bit.clutch ?? 1)) / r };
 }
+// grip of a flat tip riding its edge; a spiral-cut flat grips harder when the top spins the way its teeth face
+const flatMu = (bit, tweak, spinDir = 1) => (tweak.flatMu ?? bit.muFlat ?? bit.mu) * (bit.spiral ? (bit.spiral === spinDir ? 1.3 : 0.9) : 1);
 // tip contact rings of a bit, heights from the lowest point of the bit; a worn flat tip is slightly wider and grippier, a worn ball or needle gets a small flat spot
 function tipRingsOf(bit, tweak) {
   const wear = Math.max(0, Math.min(1, tweak.tipWear || 0));
   return bit.rings.map((g, i) => {
     let a = g.a * MM, rho = g.rho * MM, patch = g.patch * MM;
     if (i === 0) { if (g.a > 0) a *= 1 + 0.08 * wear; else { a = wear * Math.min(0.9 * MM, rho * 0.3); patch *= 1 + wear; } }
-    return { kind: 'tip', z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? tweak.flatMu ?? bit.muFlat ?? bit.mu : bit.mu) * (1 + 0.25 * wear) };
+    return { kind: 'tip', z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak) : bit.mu) * (1 + 0.25 * wear) };
   });
 }
 
@@ -164,7 +166,7 @@ export function assembleBey(build, tweak = {}) {
       if (g.a > 0) { a *= 1 + 0.08 * wear; } else { a = wear * Math.min(0.9 * MM, rho * 0.3); patch *= 1 + wear; }
     }
     // a ring with a width (a flat or tapered tip riding its edge) can have its own friction: it sets how hard the tip drives the top along
-    return { kind: 'tip', z: g.z * MM - zcm, a, rho, patch, mu: (g.a > 0 ? tweak.flatMu ?? bit.muFlat ?? bit.mu : bit.mu) * (1 + 0.25 * wear) };
+    return { kind: 'tip', z: g.z * MM - zcm, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak, blade.spinDir ?? 1) : bit.mu) * (1 + 0.25 * wear) };
   });
   const gz0 = bit.gearZ0Mm ?? GEAR.z0Mm; // gear bits carry their teeth down toward the tip
   const gear = gearOf(bit, zcm);
@@ -234,7 +236,7 @@ export function assembleBey(build, tweak = {}) {
     // air drag torque = dragK * |w|^1.5: laminar spinning-disc value for a
     // 48 mm disc (3.0e-9) times a per-blade factor for lobes and thickness
     dragK: 3.0e-9 * blade.drag,
-    spinDir: 1, // all four starters are right-spin
+    spinDir: blade.spinDir ?? 1, // right spin unless the blade says otherwise (Luster Dragoon: left)
     parts: { blade, ratchet, bit },
     dims: { hBit, hRatchet, zBlade0, zBlade1, tBlade, zRim0, zRim1, rHub },
     masses: { blade: mBlade, ratchet: mRatchet, bit: mBit },
@@ -353,7 +355,7 @@ function assembleSplit(build, tweak) {
   const tipRings = bit.rings.map((g, i) => {
     let a = g.a * MM, rho = g.rho * MM, patch = g.patch * MM;
     if (i === 0) { if (g.a > 0) a *= 1 + 0.08 * wear; else { a = wear * Math.min(0.9 * MM, rho * 0.3); patch *= 1 + wear; } }
-    return { kind: 'tip', z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? tweak.flatMu ?? bit.muFlat ?? bit.mu : bit.mu) * (1 + 0.25 * wear) };
+    return { kind: 'tip', z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak) : bit.mu) * (1 + 0.25 * wear) };
   });
   const gz0 = bit.gearZ0Mm ?? GEAR.z0Mm;
   const gearAt = (zcm) => gearOf(bit, zcm), gearR = (bit.gearRadiusMm ?? GEAR.radiusMm) * MM;

@@ -26,6 +26,11 @@ BLADES = {
     # UX-20 Glory Valkyrie: white-coated metal on a white backdrop, so it is cut out along its edge instead of by colour.
     'gloryValkyrie': ('UX20_01@1.png', 25.75, 'white'), 'hellsNether': ('UX21_02@1.png', 25.0, 'grey'),
     'silverWolf': ('UX21_05@1.png', 24.5, 'painted'), 'wyvernHover': ('UX21_09@1.png', 24.5, 'grey'),
+    # Added 2026-12-12: the newest releases and limited tops. Radii from kyoganken's gauge classes
+    # (Sieg Superion: a fan measurement of 49.5 mm). Custom Line tops are photographed assembled.
+    'siegSuperion': ('BX54_01@1.png', 24.75, 'grey'), 'lusterDragoon': ('BX52_01@1.png', 25.0, 'grey'),
+    'bahamutBlitz': ('CX13_01@1.png', 25.5, 'grey'), 'bahamutBlitzB4': ('BXG64_01@1.png', 25.5, 'painted'),
+    'valkyrieVolt': ('BXG65_01@1.png', 26.0, 'grey'), 'tigaRage': ('BXG70_01@1.png', 25.75, 'grey'),
 }
 N = 384
 

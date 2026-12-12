@@ -26,6 +26,9 @@ FACES = {
     # no product photo of a 5-80 on file: the 5-60's, tinted to the colour the 5-80 is drawn in
     'r5-80': ('parts/BX15_03@1.png', 'tilted', {'tint': (0.42, 0.31, 0.69)}),
     'r9-70': ('ux21/UX21_07@1.png', 'tilted', {}), 'r8-80': ('ux21/UX21_11@1.png', 'tilted', {'white': True}),
+    # added 2026-12-12 from the new products' pages; no 4-70 photo on file, so the 4-60's, tinted
+    'r6-60': ('new2026/bx52/BX52_03@1.png', 'tilted', {}), 'r0-70': ('new2026/bx54/BX54_03@1.png', 'tilted', {}),
+    'r1-50': ('new2026/cx13/CX13_07@1.png', 'tilted', {}), 'r4-70': ('parts/BX02_03@1.png', 'tilted', {'tint': (0.54, 0.13, 0.19)}),
     # undersides photographed straight on (kyoganken): Glory Valkyrie's gold lower part, Bullet Griffon's main body
     # They are mirrored first, so that everything is stored as seen from above.
     'gloryBase': ('ux20/kyo/14.jpg', 'flat', {'hue': 'gold', 'under': True}), 'griffonUnder': ('ux19/kyo/big_28.jpg', 'flat', {'under': True}),
