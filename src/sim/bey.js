@@ -117,7 +117,7 @@ function tipRingsOf(bit, tweak) {
   return bit.rings.map((g, i) => {
     let a = g.a * MM, rho = g.rho * MM, patch = g.patch * MM;
     if (i === 0) { if (g.a > 0) a *= 1 + 0.08 * wear; else { a = wear * Math.min(0.9 * MM, rho * 0.3); patch *= 1 + wear; } }
-    return { kind: 'tip', z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak) : bit.mu) * (1 + 0.25 * wear) };
+    return { kind: 'tip', flat: g.a > 0, z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak) : bit.mu) * (1 + 0.25 * wear) };
   });
 }
 
@@ -166,7 +166,7 @@ export function assembleBey(build, tweak = {}) {
       if (g.a > 0) { a *= 1 + 0.08 * wear; } else { a = wear * Math.min(0.9 * MM, rho * 0.3); patch *= 1 + wear; }
     }
     // a ring with a width (a flat or tapered tip riding its edge) can have its own friction: it sets how hard the tip drives the top along
-    return { kind: 'tip', z: g.z * MM - zcm, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak, blade.spinDir ?? 1) : bit.mu) * (1 + 0.25 * wear) };
+    return { kind: 'tip', flat: g.a > 0, z: g.z * MM - zcm, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak, blade.spinDir ?? 1) : bit.mu) * (1 + 0.25 * wear) };
   });
   const gz0 = bit.gearZ0Mm ?? GEAR.z0Mm; // gear bits carry their teeth down toward the tip
   const gear = gearOf(bit, zcm);
@@ -355,7 +355,7 @@ function assembleSplit(build, tweak) {
   const tipRings = bit.rings.map((g, i) => {
     let a = g.a * MM, rho = g.rho * MM, patch = g.patch * MM;
     if (i === 0) { if (g.a > 0) a *= 1 + 0.08 * wear; else { a = wear * Math.min(0.9 * MM, rho * 0.3); patch *= 1 + wear; } }
-    return { kind: 'tip', z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak) : bit.mu) * (1 + 0.25 * wear) };
+    return { kind: 'tip', flat: g.a > 0, z: g.z * MM, a, rho, patch, mu: (g.a > 0 ? flatMu(bit, tweak) : bit.mu) * (1 + 0.25 * wear) };
   });
   const gz0 = bit.gearZ0Mm ?? GEAR.z0Mm;
   const gearAt = (zcm) => gearOf(bit, zcm), gearR = (bit.gearRadiusMm ?? GEAR.radiusMm) * MM;

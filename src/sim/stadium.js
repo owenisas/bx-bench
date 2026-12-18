@@ -20,20 +20,41 @@ export function makeXtremeStadium(opts = {}) {
   const R = 0.1825; // inner edge of the rail
   const rRidge = 0.105; // "tornado ridge" (published: 210 mm across)
   // Floor profile along a radius, as a slope at a few distances from the centre, straight between
-  // them (so the height has no crease anywhere). From the middle outward: a nearly level pan, a
-  // steep bank up to the ridge, a level shelf just outside it, then a rise toward the rail that
-  // eases off in front of it so the gear (not the ratchet above it) is what meets the rail.
-  // Where it comes from: a top with a ball tip filmed in clip C sits still for seconds at 60 to
-  // 90 mm and again at 130 to 150 mm from the centre, and coasts as if the slope were about 0.03
-  // out to 80 mm, 0.17 from 80 to 120 mm, 0.01 from 120 to 140 mm and 0.06 to 0.14 beyond; and a
-  // ruler measurement of the real stadium puts the ridge about 20 mm and the rail about 25 mm
-  // above the centre (worldbeyblade.org, to the nearest half centimetre). The two agree on the
-  // shape and disagree on the heights (about 8 mm against 20 mm at the ridge). The coasting figures
-  // are used: with them a lone attacker spreads over the floor as the filmed one does, with the
-  // steeper bank it stays shut in the middle. ESTIMATE until someone measures the real profile.
+  // them (so the height has no crease anywhere). From the middle outward: a cone with a rounded
+  // bottom (the slope builds up over the first 15 mm, then stays the same out to the ridge), a level
+  // shelf just outside the ridge, then a rise toward the rail that eases off in front of it so the
+  // gear (not the ratchet above it) is what meets the rail.
+  //
+  // The ridge is 15 mm above the centre (`dishMm`). What that rests on:
+  // - A ruler measurement of the real stadium: floor to the cover's opening 14 cm at the centre, 12 cm
+  //   at the ridge, 11.5 cm at the rail (worldbeyblade.org staff thread, 2024, "approximately", to the
+  //   half centimetre). So the ridge is 15 to 25 mm above the centre and the rail about 5 mm above
+  //   the ridge. The few mm from ridge to rail were already here.
+  // - Until 2026-12-18 the middle was a nearly level pan (slope 0.03 out to 80 mm) with a bank up to a
+  //   ridge only 6 mm high. That came from how a filmed ball-tip top coasted. Players found the result
+  //   flat: tops sat where they were launched and point tips were passive. Tops rarely met, so rounds
+  //   ran two to three times too long.
+  // - Tried against the same checks (scratch/floor2; README "Review: the floor ..."): parabolas of 14 to
+  //   20 mm, the same with a rounded lip, the old shape scaled up, and cones of 15 and 20 mm. Against
+  //   the filmed outcomes (tools/calibrate.mjs, 100 rounds per clip, lower is closer) the old floor
+  //   scores 71, the 15 mm parabola 41, the 20 mm cone 43 and the 15 mm cone 32. A lone attack top
+  //   leaves the stadium in a third of its launches on the parabola and a sixth on the cone (seven
+  //   flat-type tips, 40 launches each); ball, needle and point tips never do, on any of them.
+  // - Nobody has published the shape between centre and ridge. A Tomy patent calls a stadium bowl
+  //   mortar-shaped, which is a cone; whether that patent is this stadium is not confirmed.
+  // ESTIMATE until someone measures the real profile. `shape: 'dish'` gives the parabola, and `pan` or
+  // `bank` in the options bring back the old shape, both for comparisons only.
   const trackW = 0.022, rT = R - trackW;
-  const bank = opts.bank ?? 0.17, pan = opts.pan ?? 0.03, shelf = opts.shelf ?? 0.01, rise = opts.rise ?? 0.10, sEnd = opts.sEnd ?? 0.03;
-  const PROFILE = [[0, 0], [0.015, pan], [0.080, pan], [0.086, bank], [0.110, bank], [0.118, shelf], [0.140, shelf], [0.148, rise], [rT, rise], [R, sEnd]];
+  const shelf = opts.shelf ?? 0.01, rise = opts.rise ?? 0.10, sEnd = opts.sEnd ?? 0.03;
+  const legacy = opts.pan !== undefined || opts.bank !== undefined, bank = opts.bank ?? 0.17, pan = opts.pan ?? 0.03;
+  const dishMm = opts.dishMm ?? 15, rBottom = 0.015;
+  // `shape`: 'cone' (the same slope from the rounded bottom out to the ridge) or 'dish' (a parabola, twice as steep at the ridge)
+  const sRidge = (opts.shape ?? 'cone') === 'dish' ? (2 * dishMm * 1e-3) / rRidge : (dishMm * 1e-3) / (rRidge - rBottom / 2);
+  const PROFILE = opts.profile ?? (legacy
+    ? [[0, 0], [0.015, pan], [0.080, pan], [0.086, bank], [0.110, bank], [0.118, shelf], [0.140, shelf], [0.148, rise], [rT, rise], [R, sEnd]]
+    : (opts.shape ?? 'cone') === 'dish'
+      ? [[0, 0], [rRidge, sRidge], [rRidge + 0.008, shelf], [0.140, shelf], [0.148, rise], [rT, rise], [R, sEnd]]
+      : [[0, 0], [rBottom, sRidge], [rRidge, sRidge], [rRidge + 0.008, shelf], [0.140, shelf], [0.148, rise], [rT, rise], [R, sEnd]]);
   const H0 = [0]; // height at each node
   for (let i = 1; i < PROFILE.length; i++) H0.push(H0[i - 1] + 0.5 * (PROFILE[i][1] + PROFILE[i - 1][1]) * (PROFILE[i][0] - PROFILE[i - 1][0]));
   const seg = (r) => { let i = 1; while (i < PROFILE.length - 1 && r > PROFILE[i][0]) i++; return i; };
@@ -107,17 +128,18 @@ export function makeXtremeStadium(opts = {}) {
     hRidge,
 
     // Floor height and gradient at (x, y). out: h, hx, hy, ledge (on the top
-    // face of the rail), past (how far behind the rail's inner face)
+    // face of the rail), exitLedge (that face has a pocket behind it, so the rail has an outer
+    // face there too), past (how far behind the rail's inner face)
     floor(x, y, out) {
       const r = Math.hypot(x, y);
-      out.ledge = false;
+      out.ledge = false; out.exitLedge = false;
       if (r < 1e-9) { out.h = 0; out.hx = 0; out.hy = 0; return; }
       if (r > rMinRail) {
         const pa = Math.abs(Math.atan2(x, -y));
         const rho = railRho(pa);
         if (r > rho) {
           out.hx = 0; out.hy = 0;
-          if (pa >= overEnd) { out.h = railZ1; out.ledge = true; out.past = r - rho; } else if (r <= rho + ledgeW) { out.h = exitZ1; out.ledge = true; out.past = r - rho; } else out.h = pocketZ;
+          if (pa >= overEnd) { out.h = railZ1; out.ledge = true; out.past = r - rho; } else if (r <= rho + ledgeW) { out.h = exitZ1; out.ledge = true; out.exitLedge = true; out.past = r - rho; } else out.h = pocketZ;
           return;
         }
       }
@@ -165,7 +187,7 @@ export function makePlane(opts = {}) {
   return {
     kind: 'plane', R: Infinity, hRim: 0, railZ0: 1, railZ1: 1, posts: [], solidPosts: [], ceilZ: Infinity,
     frictionScale: opts.frictionScale ?? 1, railGrip: 1, pocketZ: 0,
-    floor(x, y, out) { out.h = 0; out.hx = 0; out.hy = 0; out.ledge = false; },
+    floor(x, y, out) { out.h = 0; out.hx = 0; out.hy = 0; out.ledge = false; out.exitLedge = false; },
     boundary() {},
     zoneAt() { return null; },
     radialHeight() { return 0; },

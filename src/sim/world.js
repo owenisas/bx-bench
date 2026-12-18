@@ -54,6 +54,7 @@ export class World {
     this.result = null;
     this.firstFinishT = null;
     this._F = { h: 0, hx: 0, hy: 0, ledge: false, past: 0 };
+    this._seen = new Map(); // per pair of tops: how deep their contact was on the last step it was seen
     this._B = { exit: false, dGear: 0, dBody: 0, nx: 0, ny: 0, bnx: 0, bny: 0, r: 0, psi: 0 };
     this._best = { depth: 0 };
   }
@@ -256,6 +257,16 @@ export class World {
     this._rules();
   }
 
+  // How deep a face contact counts: no deeper than it was on the last step plus how far the top has
+  // closed on the face since (`vout` is its speed away from the face). A contact that is found
+  // already deep starts from nothing and only builds if the top really is pressing in.
+  _faceDepth(b, key, depth, vout, dt) {
+    const tk = key + 'T', prev = this.t - (b[tk] ?? -1) < 1.5 * dt ? b[key] : 0;
+    const d = Math.min(depth, prev + Math.max(0, -vout) * dt + 5e-5);
+    b[key] = d; b[tk] = this.t;
+    return d;
+  }
+
   _forces(b, dt) {
     const sp = b.spec, st = this.stadium, F = this._F, B = this._B;
     const ax = b.ax, ay = b.ay, az = b.az;
@@ -287,6 +298,9 @@ export class World {
         // nearer to the rail's inner face than to its top: it met the rail
         // from the side, which the rail contact below handles
         if (F.past < depth) continue;
+        // Over a pocket the rail has an outer face as well; a ring nearer to that face than to the
+        // top came at the rail from the pocket side, and the rail contact below turns it back.
+        if (F.exitLedge && st.ledgeW - F.past < depth) continue;
         if (depth > 0.0005) depth = 0.0005;
       }
       const rx = qx - b.px, ry = qy - b.py, rz = qz - b.pz;
@@ -310,7 +324,7 @@ export class World {
       if (g.kind === 'tip' && this.crr > 0) {
         const vh = Math.hypot(b.vx, b.vy);
         // a flat tip mostly slides on its edge, so it rolls far less than a rounded one
-        if (vh > 1e-6) { const fr = ((g.a > 0 ? this.crrFlat : 1) * this.crr * N * Math.min(1, vh / 0.03)) / vh; fx -= fr * b.vx; fy -= fr * b.vy; }
+        if (vh > 1e-6) { const fr = ((g.flat ? this.crrFlat : 1) * this.crr * N * Math.min(1, vh / 0.03)) / vh; fx -= fr * b.vx; fy -= fr * b.vy; }
       }
       // pivot friction of the contact patch about the floor normal
       const wn = wx * nx + wy * ny + wz * nz;
@@ -337,6 +351,24 @@ export class World {
         // pocket side, dropping in, and the inner face cannot push it back into the stadium. (It
         // used to, harder the further the top had fallen, and threw it back at several m/s.)
         const behind = B.exit && B.dGear > st.ledgeW / 2;
+        // On the pocket side the rail has a plain outer face. A top that went over, dropped below
+        // the rail's top and comes back at the rail meets that face and stays in the pocket.
+        // (Until 2026-12-18 there was no such face: the top came back through the rail until the
+        // inner face took hold of it from the wrong side and threw it up and in at over 2 m/s,
+        // with a third of a joule it never had.)
+        // The face is taken up only as fast as the top closes on it (`_faceDepth`): a top tipping
+        // out over the rail finds its gear inside the face the moment it drops below the rail's
+        // top, and must not be shot into the pocket for it.
+        if (behind && vDepth > 0) {
+          const po = st.ledgeW + gr.r - B.dGear;
+          if (po > 0 && po < Math.max(0.003, vDepth)) {
+            const ox = -B.nx, oy = -B.ny, qx = gx - ox * gr.r, qy = gy - oy * gr.r;
+            const rx = qx - b.px, ry = qy - b.py, rz = gz - b.pz;
+            const vout = (b.vx + wy * rz - wz * ry) * ox + (b.vy + wz * rx - wx * rz) * oy;
+            const N = Math.min(80, this.kWall * this._faceDepth(b, 'oG', po, vout, dt) - this.cWall * vout);
+            if (N > 0) { const Fx = N * ox, Fy = N * oy; fx += Fx; fy += Fy; tx += -rz * Fy; ty += rz * Fx; tz += rx * Fy - ry * Fx; }
+          }
+        }
         if (!behind && pen > 0 && pen < Math.max(0.003, vDepth) && gz + gr.half > st.railZ0 && vDepth > 0) {
           const nx = B.nx, ny = B.ny;
           const qx = gx - nx * gr.r, qy = gy - ny * gr.r, qz = gz;
@@ -349,7 +381,8 @@ export class World {
             const txh = ny, tyh = -nx; // counter-clockwise tangent
             const slip = vqx * txh + vqy * tyh;
             // teeth: remove slip this step, limited by the bit clutch
-            const mEff = 1 / (1 / sp.mass + (gr.r * gr.r) / sp.Is);
+            // the push also tips the top about its centre of mass (the gear sits below it), which gives way too
+            const mEff = 1 / (1 / sp.mass + (gr.r * gr.r) / sp.Is + (rz * rz) / sp.It);
             const cap = gr.clutchForce * st.railGrip;
             const Ft = Math.max(-cap, Math.min(cap, (-slip * mEff) / dt));
             engaged = true;
@@ -365,6 +398,16 @@ export class World {
         if (!engaged && pz0 < zTop - 0.001) {
           st.boundary(px0, py0, B);
           const pen = B.dGear + t0.a + t0.rho;
+          if (B.exit && B.dGear > st.ledgeW / 2) {
+            // the same outer face, for the part of the bit below the gear
+            const po = st.ledgeW + t0.a + t0.rho - B.dGear;
+            if (po > 0 && po < Math.max(0.003, zTop - pz0)) {
+              const ox = -B.nx, oy = -B.ny, rx = px0 - b.px, ry = py0 - b.py, rz = pz0 - b.pz;
+              const vout = (b.vx + wy * rz - wz * ry) * ox + (b.vy + wz * rx - wx * rz) * oy;
+              const N = Math.min(80, this.kWall * this._faceDepth(b, 'oT', po, vout, dt) - this.cWall * vout);
+              if (N > 0) { const Fx = N * ox, Fy = N * oy; fx += Fx; fy += Fy; tx += -rz * Fy; ty += rz * Fx; tz += rx * Fy - ry * Fx; }
+            }
+          }
           if (!(B.exit && B.dGear > st.ledgeW / 2) && pen > 0 && pen < Math.max(0.003, zTop - pz0)) {
             const rx = px0 - b.px, ry = py0 - b.py, rz = pz0 - b.pz;
             const vin = (b.vx + wy * rz - wz * ry) * B.nx + (b.vy + wz * rx - wx * rz) * B.ny;
@@ -480,11 +523,20 @@ export class World {
     }
     if (b.rideLoad) { fz -= b.rideLoad; b.rideLoad = 0; }
 
-    // --- clear cover over the stadium
-    const top = b.pz + (sp.height - sp.zcm) * az + sp.rOut * Math.sqrt(Math.max(0, 1 - az * az));
+    // --- clear cover over the stadium. It meets the highest point of the top's rim, and pushes
+    // there. (It used to push on the centre of mass while measuring how far the rim was in: a top
+    // that wobbled under the cover was then pushed by its own wobble and came away with up to 0.4 J
+    // more than it arrived with.)
+    const sxy = Math.sqrt(Math.max(0, 1 - az * az));
+    const top = b.pz + (sp.height - sp.zcm) * az + sp.rOut * sxy;
     if (top > st.ceilZ) {
-      const N = Math.min(80, this.kWall * (top - st.ceilZ) + this.cWall * Math.max(0, b.vz));
+      const hz = sp.height - sp.zcm, k = sxy > 1e-6 ? sp.rOut / sxy : 0;
+      // from the centre of mass to that point: up the axis to the top face, then out along the rim's uphill direction
+      const rx = hz * ax - k * az * ax, ry = hz * ay - k * az * ay;
+      const vqz = b.vz + wx * ry - wy * rx;
+      const N = Math.min(80, this.kWall * (top - st.ceilZ) + this.cWall * Math.max(0, vqz));
       fz -= N;
+      tx -= ry * N; ty += rx * N;
     }
 
     // --- air drag on the spin
@@ -557,14 +609,18 @@ export class World {
     const r = Math.hypot(b.px, b.py) || 1e-9, psi = Math.atan2(b.px, -b.py);
     const rIn = st.R + st.ledgeW + R, rOut = st.pocketOuter - R;
     let nr = Math.min(Math.max(r, Math.min(rIn, rOut)), Math.max(rIn, rOut));
-    const lim = Math.max(0.05, st.overEnd - R / nr);
-    const np = Math.max(-lim, Math.min(lim, psi));
+    // it stays in the pocket it was credited to (the walls between the pockets are not otherwise in the solver)
+    const pad = R / nr, pk = b.pocket || [-st.overEnd, st.overEnd];
+    const lo = pk[0] + pad, hi = pk[1] - pad, mid = (pk[0] + pk[1]) / 2;
+    const np = lo < hi ? Math.max(lo, Math.min(hi, psi)) : mid;
     if (nr !== r || np !== psi) {
       const x = nr * Math.sin(np), y = -nr * Math.cos(np);
       // remove the velocity that carried it into the wall, keep a little of the rest
       const nx = (x - b.px), ny = (y - b.py), nl = Math.hypot(nx, ny);
       if (nl > 1e-9) { const vn = (b.vx * nx + b.vy * ny) / nl; if (vn < 0) { b.vx -= 1.3 * vn * nx / nl; b.vy -= 1.3 * vn * ny / nl; } }
-      b.px = x; b.py = y;
+      // eased into place at 1.5 m/s: a top is counted in while it still overhangs the rail, and must not jump
+      const cap = 1.5 * dt;
+      if (nl > cap) { b.px += (nx / nl) * cap; b.py += (ny / nl) * cap; } else { b.px = x; b.py = y; }
     }
     const k = Math.exp(-dt / 0.25);
     b.vx *= k; b.vy *= k;
@@ -699,7 +755,16 @@ export class World {
       if (sl > 0.5) { const cb = Math.cos(bite), sb = Math.sin(bite) / sl; nx = cb * nx - sb * sx; ny = cb * ny - sb * sy; nz = cb * nz - sb * sz; }
     }
     const vn = vx * nx + vy * ny + vz * nz;
-    const depth = Math.min(c.depth, 0.003);
+    // A contact is trusted only as deep as it can have grown since the last step: what it was then,
+    // plus how far the two closed in since. The outlines are sampled at two heights per layer, so two
+    // tops whose rims overlap by a sliver in height can slide into each other unseen and be found
+    // millimetres deep all at once; taken at face value that spring threw them apart at up to 7 m/s.
+    const pk = P.id < Q.id ? P.id * 16 + Q.id : Q.id * 16 + P.id;
+    let mem = this._seen.get(pk);
+    if (!mem) this._seen.set(pk, mem = { t: -1, depth: 0 });
+    const grown = (this.t - mem.t < 1.5 * dt ? mem.depth : 0) + Math.max(0, -vn) * dt + 5e-5;
+    const depth = Math.min(c.depth, 0.003, grown);
+    mem.t = this.t; mem.depth = depth;
     const zeta = 0.5 * (c.LP.zeta + c.LQ.zeta);
     const mEff = (sp.mass * sq.mass) / (sp.mass + sq.mass);
     let N = this.kTop * depth - 2 * zeta * Math.sqrt(this.kTop * mEff) * vn;
@@ -789,33 +854,46 @@ export class World {
       const b = this.beys[i];
       if (b.finished || b.pending || b.dormant) continue;
       const r = Math.hypot(b.px, b.py);
+      // What goes into a pocket is the bit, so the bit's own place decides. A top is in once its bit is
+      // past the rail's outer edge and 5 mm under the rail's top: from there the rail's outer face
+      // keeps it out of the stadium. (It used to wait until the tip was 12 mm under the floor's edge,
+      // 0.09 s later on average and up to 0.36 s: long enough for the other top to follow it over and
+      // be credited first. And it went by the tip alone, so a top that landed upside down was never
+      // counted.) The pocket it is in is the one its bit is over at that moment.
+      const zc = b.spec.zcm, tipX = b.px - b.ax * zc, tipY = b.py - b.ay * zc, tipZ = b.pz - b.az * zc;
+      const rTip = Math.hypot(tipX, tipY), psiTip = Math.atan2(tipX, -tipY);
+      let zone = null;
+      if (st.kind === 'xtreme') {
+        b.overRail = rTip > st.R + st.ledgeW / 2 && st.isExit(psiTip);
+        if (rTip > st.R + st.ledgeW && Math.min(tipZ, b.pz) < st.exitZ1 - 0.005) zone = st.zoneAt(tipX, tipY);
+        if (zone) {
+          b.captured = true; b.overRail = false;
+          const half = st.xHalf + st.divider / 2, sgn = psiTip >= 0 ? 1 : -1;
+          b.pocket = zone === 'xtreme' ? [-half, half] : sgn > 0 ? [half, st.overEnd] : [-st.overEnd, -half];
+        }
+      }
       if (b.aux) {
         // The broken-away half cannot lose the battle: in a pocket or out of
         // spin it just stays where it is. Thrown clear of the stadium, the
         // round is replayed.
-        let how = null;
-        if (st.kind === 'xtreme' && r > st.R + st.ledgeW) {
-          const zone = st.zoneAt(b.px, b.py);
-          if (zone && b.pz - b.az * b.spec.zcm < st.hRim - 0.012) { b.captured = true; how = zone; }
-          else if (r > st.R + 0.2) { this._finish(b, 'out'); continue; }
-        }
+        let how = zone;
+        if (!how && st.kind === 'xtreme' && r > st.R + 0.2) { this._finish(b, 'out'); continue; }
         if (!how && this._stopped(b)) how = 'spin';
         if (how) { b.finished = { type: how, t: this.t }; this.events.push({ t: this.t, type: 'auxdown', bey: b.id, owner: b.owner, how, x: b.px, y: b.py, z: b.pz }); }
         continue;
       }
-      if (st.kind === 'xtreme' && r > st.R + st.ledgeW) {
-        const zone = st.zoneAt(b.px, b.py);
-        const tipZ = b.pz - b.az * b.spec.zcm;
-        if (zone && tipZ < st.hRim - 0.012) { b.captured = true; this._finish(b, zone); continue; }
-        if (r > st.R + 0.2) { this._finish(b, 'out'); continue; }
-      }
+      if (zone) { this._finish(b, zone); continue; }
+      if (st.kind === 'xtreme' && r > st.R + 0.2) { this._finish(b, 'out'); continue; }
       const spin = this.spinOf(b);
       const sp = Math.hypot(b.vx, b.vy);
       if (sp > b.maxSpeed) b.maxSpeed = sp;
       if (this._stopped(b)) this._finish(b, 'spin');
     }
-    // a battle is decided only once every top has been launched
-    if (this.firstFinishT !== null && !this.result && this.t >= this.firstFinishT + 1 / 60 && !this.beys.some((b) => b.pending)) this._decide();
+    // A battle is decided only once every top has been launched. If the other top is itself out over
+    // a pocket at that moment, the call waits up to 0.4 s to see whether it comes back or goes in too:
+    // both in is a draw, as a judge would call two tops leaving together.
+    if (this.firstFinishT !== null && !this.result && this.t >= this.firstFinishT + 1 / 60 && !this.beys.some((b) => b.pending)
+      && (this.t >= this.firstFinishT + 0.4 || !this.beys.some((b) => !b.aux && !b.finished && b.overRail))) this._decide();
   }
 
   // Out of spin: hardly turning about its own axis and hardly turning at all,
@@ -825,7 +903,7 @@ export class World {
   _stopped(b) {
     if (this.t - b.delay <= 0.2) return false;
     const w = Math.hypot(b.wx, b.wy, b.wz);
-    if (this.spinOf(b) < 2 && w < 40) { if (b.slowSince === undefined || b.slowSince === null) b.slowSince = this.t; } else b.slowSince = null;
+    if (Math.abs(this.spinOf(b)) < 2 && w < 40) { if (b.slowSince === undefined || b.slowSince === null) b.slowSince = this.t; } else b.slowSince = null;
     if (b.az < -0.3) { if (b.flipSince === undefined || b.flipSince === null) b.flipSince = this.t; } else b.flipSince = null;
     return (b.slowSince !== null && b.slowSince !== undefined && this.t - b.slowSince >= 0.25) || (b.flipSince !== null && b.flipSince !== undefined && this.t - b.flipSince >= 1.5);
   }

@@ -2,7 +2,6 @@
 // stadium object the physics uses.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // simulator (x, y, z up) -> three (x, z, -y)
 const V = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -31,12 +30,30 @@ function labelTexture(text, sub, ink) {
 function buildStadium(st) {
   const g = new THREE.Group();
   const body = new THREE.MeshPhysicalMaterial({ color: '#b9bebb', roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 });
-  const floorMat = new THREE.MeshPhysicalMaterial({ color: '#e0e2dc', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
+  // moulded white plastic with a polished skin: the skin mirrors the studio lights, and where that mirror image bends is how the eye reads the bowl
+  const floorMat = new THREE.MeshPhysicalMaterial({ color: '#d2d6cf', roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.16, side: THREE.DoubleSide, envMapIntensity: 1.15 });
   const railMat = new THREE.MeshPhysicalMaterial({ color: '#19a44f', roughness: 0.45, clearcoat: 0.3, side: THREE.DoubleSide });
   // the cover is clear plastic: you look through it into the pockets
-  const clear = new THREE.MeshPhysicalMaterial({ color: '#e6eeec', transparent: true, opacity: 0.13, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
-  const frost = clear.clone(); frost.opacity = 0.2; frost.roughness = 0.3;
-  const edgeMat = new THREE.LineBasicMaterial({ color: '#f1f5f3', transparent: true, opacity: 0.34, depthWrite: false });
+  // Clear plastic lets nearly everything through and mirrors a little, more at a glancing angle. A plain
+  // see-through material dims its own reflections by its opacity, which leaves flat grey panes; here a
+  // pane is as opaque as its reflection is bright, so the studio lights show on it at full strength and
+  // the rest stays clear.
+  const glassy = (m) => {
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+        vec3 bxShine = totalSpecular;
+        #ifdef USE_CLEARCOAT
+          bxShine += ( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;
+        #endif
+        diffuseColor.a = clamp( diffuseColor.a + 0.9 * smoothstep( 0.05, 1.1, max( bxShine.r, max( bxShine.g, bxShine.b ) ) ), 0.0, 1.0 );
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'bx-glass';
+    return m;
+  };
+  const clear = glassy(new THREE.MeshPhysicalMaterial({ color: '#dfe7e4', transparent: true, opacity: 0.085, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.5 }));
+  const frost = glassy(new THREE.MeshPhysicalMaterial({ color: '#dfe7e4', transparent: true, opacity: 0.15, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.2, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.3 }));
+  const edgeMat = new THREE.LineBasicMaterial({ color: '#f1f5f3', transparent: true, opacity: 0.2, depthWrite: false });
   const addClear = (geo, mat = clear, edges = true) => {
     const m = new THREE.Mesh(geo, mat); m.renderOrder = 6; g.add(m);
     if (edges) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), edgeMat); l.renderOrder = 7; g.add(l); }
@@ -113,7 +130,11 @@ function buildStadium(st) {
 
   // --- housing: a square with cut corners, as the real one. The bowl sits
   // toward the back; the three pockets take the front and the front corners.
-  const wallTop = st.ceilZ, base = -0.012, deckZ = st.pocketZ;
+  // The table top is where the housing stands: below the pocket floors, however deep the bowl is. (It
+  // was fixed at 12 mm under the bowl's centre; once the floor profile was made shallower the pocket
+  // floors, 30 mm under the rail, ended up beneath it and their colours and labels were hidden.)
+  const wallTop = st.ceilZ, deckZ = st.pocketZ, base = Math.min(-0.012, deckZ - 0.01);
+  g.userData.base = base;
   const hx = 0.236, yB = 0.214, yF = -(st.pocketOuter + 0.014), ch = 0.1, chB = 0.085;
   const rw = st.R + st.wallOff, rTop = rw + 0.014;
   const octagon = (inset = 0) => {
@@ -190,6 +211,27 @@ function buildStadium(st) {
   return g;
 }
 
+// What the glossy parts reflect: a dark photo studio with one large soft panel overhead, a tall strip
+// at each side and a low strip behind. Drawn once into a cube map. Distinct light shapes are what make
+// clear plastic, a polished floor and metal blades read as such; an evenly lit room reflects as grey.
+export function studioEnvironment(renderer) {
+  const s = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), new THREE.MeshBasicMaterial({ color: '#1b211e', side: THREE.BackSide }));
+  room.position.y = 3;
+  s.add(room);
+  const panel = (w, h, power, tint, pos, look) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(...look);
+    s.add(m);
+  };
+  panel(11, 11, 0.85, '#e9efe9', [0, 6.9, 0], [0, 0, 0]); // the ceiling, dimly lit: without it polished metal mirrors a black room
+  panel(3.4, 2.4, 9, '#fff3e2', [-0.7, 5.4, 0.9], [0, 0, 0]);
+  panel(0.55, 5, 6, '#dce8ff', [5.6, 2.2, -1.2], [0, 0.5, 0]);
+  panel(0.55, 4, 3.5, '#fff0dc', [-5.6, 1.8, 1.6], [0, 0.5, 0]);
+  panel(6.5, 0.4, 4, '#ffffff', [0, 1.3, -5.8], [0, 0.6, 0]);
+  return new THREE.PMREMGenerator(renderer).fromScene(s, 0.02).texture;
+}
+
 export function createStage(canvas, stadium) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -200,9 +242,8 @@ export function createStage(canvas, stadium) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0f1512');
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.32;
+  scene.environment = studioEnvironment(renderer);
+  scene.environmentIntensity = 0.62;
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 12);
   const VIEWS = {
@@ -220,25 +261,31 @@ export function createStage(canvas, stadium) {
   controls.enablePan = false;
   controls.update();
 
-  // one key light with a real falloff across the table, no glow
-  const key = new THREE.SpotLight('#fff1dc', 5.2, 4, 0.5, 0.8, 1.2);
-  key.position.set(-0.55, 1.25, 0.5);
+  // One key light with a real falloff across the table, no glow. It stands lower than a ceiling lamp
+  // would, so its light rakes across the bowl and the floor's shape shows: the dish in the middle, the
+  // ridge and the rise to the rail. A weak cool light from behind picks out the rims.
+  const key = new THREE.SpotLight('#fff1dc', 6.4, 4, 0.5, 0.8, 1.2);
+  key.position.set(-0.86, 0.98, 0.56);
   key.target.position.set(0, 0, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
+  key.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
   key.shadow.camera.near = 0.4; key.shadow.camera.far = 3;
-  key.shadow.bias = -0.0004; key.shadow.radius = 3;
+  key.shadow.bias = -0.0004; key.shadow.radius = 3.5;
   scene.add(key, key.target);
-  scene.add(new THREE.HemisphereLight('#cfdcd4', '#141a16', 0.28));
+  const rim = new THREE.DirectionalLight('#cfe0ff', 0.55);
+  rim.position.set(0.7, 0.5, -1.0);
+  scene.add(rim);
+  scene.add(new THREE.HemisphereLight('#cfdcd4', '#141a16', 0.2));
 
   const table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: '#232e28', roughness: 0.95 }));
   table.rotation.x = -Math.PI / 2;
-  table.position.y = -0.012;
   table.receiveShadow = true;
   scene.add(table);
 
   const stadiumMesh = buildStadium(stadium);
   scene.add(stadiumMesh);
+  table.position.y = stadiumMesh.userData.base;
   const zones = stadiumMesh.userData.zones;
   // light up the pocket a top fell into; `age` is seconds since it did (negative clears)
   function flashZone(name, age) {

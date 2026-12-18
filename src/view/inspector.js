@@ -4,7 +4,7 @@
 // Pointing at or focusing an option previews it; choosing it fits it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { studioEnvironment } from './scene.js';
 import { bladeModes, modeOf, bladeStats, BLADES, RATCHETS, BITS } from '../sim/parts.js';
 import { assembleBey } from '../sim/bey.js';
 import { buildBeyMesh, poseBey, explodeParts, disposeBeyMesh } from './beyMesh.js';
@@ -50,8 +50,8 @@ function makeViewer(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
   const scene = new THREE.Scene();
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environment = studioEnvironment(renderer);
+  scene.environmentIntensity = 0.85;
   const key = new THREE.DirectionalLight('#fff1dc', 2.4); key.position.set(-0.3, 0.6, 0.4);
   scene.add(key, new THREE.HemisphereLight('#dfe8e2', '#1a211d', 0.5));
   const camera = new THREE.PerspectiveCamera(26, 1, 0.01, 4);

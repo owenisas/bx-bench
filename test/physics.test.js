@@ -87,7 +87,7 @@ test('rail drive turns spin into speed and never exceeds gear rim speed', () => 
   assert.ok(world.spinOf(b) < spin0, 'dash must cost spin');
 });
 
-test('bit swap: flat runs wide and stops sooner, ball stays put and lasts', () => {
+test('bit swap: flat runs wide and stops sooner, ball circles and lasts', () => {
   // medians over five launches with normal spread, since one launch can sit still or run by chance
   const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
   const path = (r) => { let d = 0; const st = r.stride; for (let f = 2 * 240 + 1; f < Math.min(r.frameCount, 20 * 240); f++) d += Math.hypot(r.frames[f * st] - r.frames[(f - 1) * st], r.frames[f * st + 1] - r.frames[(f - 1) * st + 1]); return d; };
@@ -98,7 +98,10 @@ test('bit swap: flat runs wide and stops sooner, ball stays put and lasts', () =
     return { path: median(rs.map(path)), stop: median(rs.map((r) => r.result.t)), speed: median(rs.map((r) => r.summary[0].maxSpeed)) };
   };
   const flat = run('flat'), ball = run('ball');
-  assert.ok(flat.path > 3 * ball.path, `flat ${flat.path.toFixed(1)} m vs ball ${ball.path.toFixed(1)} m`);
+  // On a sloping floor a ball tip does not stay put: an upright top stands off the slope's own upright, so its
+  // round tip rolls it along the slope and it circles the bowl at a third of a metre a second (filmed ones
+  // average about 0.2 m/s). The flat tip still covers more ground, and far faster at its fastest.
+  assert.ok(flat.path > 1.3 * ball.path, `flat ${flat.path.toFixed(1)} m vs ball ${ball.path.toFixed(1)} m`);
   assert.ok(ball.stop > 1.1 * flat.stop, `ball ${ball.stop.toFixed(0)} s vs flat ${flat.stop.toFixed(0)} s`); // a flat tip burns its spin sooner
   assert.ok(flat.speed > 3 * ball.speed);
 });
@@ -400,4 +403,80 @@ test('Bullet Griffon: at the split the two halves carry on exactly as they were 
   const w2 = new World(makePlane(), { rng: () => 0.5 }), s2 = assembleBey(STOCK.bulletGriffon), c = w2.addBey(s2, { rpm: 6000 });
   w2.addAux(); c.finished = 'burst'; c.splitPending = true; w2._split(c);
   assert.ok(!c.splitDone && !w2.beys[c.auxId].active);
+});
+
+test('the floor is a cone with a rounded bottom, 15 mm deep at the ridge, with the rail a few mm above the ridge', () => {
+  const st = makeXtremeStadium();
+  assert.ok(Math.abs(st.radialHeight(0.105) - 0.015) < 2e-4, `ridge ${st.radialHeight(0.105)}`);
+  assert.ok(st.hRim - st.radialHeight(0.105) > 0.003 && st.hRim - st.radialHeight(0.105) < 0.006, `rail over ridge ${st.hRim - st.radialHeight(0.105)}`);
+  // it climbs all the way out to the ridge and never gets shallower on the way: nothing rests part-way up
+  let last = 0;
+  for (let r = 0.005; r < 0.105; r += 0.005) { const rise = st.radialHeight(r) - st.radialHeight(r - 0.005); assert.ok(rise > 0 && rise >= last - 1e-9, `at ${r}`); last = rise; }
+  // the parabola that was tried first is twice as steep at the ridge
+  const dish = makeXtremeStadium({ shape: 'dish' });
+  assert.ok(dish.radialHeight(0.105) - dish.radialHeight(0.1) > 1.8 * (st.radialHeight(0.105) - st.radialHeight(0.1)));
+});
+
+test('a top that has dropped behind the rail at a pocket cannot come back through it', () => {
+  // over the Xtreme pocket, tip 3 to 12 mm under the rail's top, moving back toward the stadium
+  const st = makeXtremeStadium();
+  for (const [downMm, vin] of [[3, 0.5], [7, 0.5], [7, 1.2], [12, 1.2]]) {
+    const world = new World(st, { rng: () => 0.5 });
+    const spec = assembleBey(STOCK.dranSword);
+    const b = world.addBey(spec, { rpm: 5000, x: 0, y: -(st.R + st.ledgeW + 0.012), dropMm: 0 });
+    b.pz = st.exitZ1 - downMm * 1e-3 + spec.zcm; b.vy = vin; // +y is toward the centre from the front pocket
+    const e0 = world.energyOf(b);
+    let peak = e0, vzMax = 0;
+    for (let i = 0; i < 0.6 * 240 && !b.finished; i++) { world.step(1 / 240); peak = Math.max(peak, world.energyOf(b)); vzMax = Math.max(vzMax, b.vz); }
+    assert.ok(b.finished && b.finished.type === 'xtreme', `${downMm} mm down at ${vin} m/s: ${b.finished ? b.finished.type : 'still running, r ' + Math.hypot(b.px, b.py).toFixed(3)}`);
+    assert.ok(peak < e0 + 0.03, `gained ${(peak - e0).toFixed(3)} J`);
+    assert.ok(vzMax < 0.5, `thrown up at ${vzMax.toFixed(2)} m/s`);
+  }
+});
+
+test('the cover gives a wobbling top nothing', () => {
+  // thrown up at the cover from just under it, level and leaning, with and without a wobble
+  const st = makeXtremeStadium();
+  for (const [lean, wob] of [[0, 0], [10, 0], [0, 0.15], [10, 0.15], [30, 0.3]]) {
+    const world = new World(st, { rng: () => 0.5 });
+    const spec = assembleBey(STOCK.dranSword);
+    const b = world.addBey(spec, { rpm: 4200, x: 0.02, y: 0, tiltDeg: lean, dropMm: 0 });
+    b.pz = st.ceilZ - 0.03 - (spec.height - spec.zcm); b.vz = 3;
+    // a wobble: some angular momentum across the axis
+    const L = Math.hypot(b.Lx, b.Ly, b.Lz); b.Lx += wob * L * b.az; b.Lz -= wob * L * b.ax; world._omega(b);
+    const e0 = world.energyOf(b);
+    let peak = e0, down = 0;
+    for (let i = 0; i < 0.05 * 6000; i++) { world.step(1 / 6000); peak = Math.max(peak, world.energyOf(b)); down = Math.min(down, b.vz); if (b.vz < 0 && b.pz + (spec.height - spec.zcm) < st.ceilZ - 0.02) break; }
+    assert.ok(down < -0.5, `lean ${lean}, wobble ${wob}: it should come back down`);
+    assert.ok(peak < e0 + 0.02, `lean ${lean}, wobble ${wob}: gained ${(peak - e0).toFixed(3)} J`);
+  }
+});
+
+test('left spin is the mirror image of right spin', () => {
+  // the stadium is the same left and right, so a left-spin top launched at x must do what the same top
+  // spinning right does when launched at -x, mirrored
+  const st = makeXtremeStadium();
+  const run = (dir, x) => {
+    const world = new World(st, { rng: () => 0.5 });
+    const b = world.addBey({ ...assembleBey(STOCK.dranSword), spinDir: dir }, { rpm: 9000, x, y: -0.02, tiltDeg: 2, tiltDirDeg: dir > 0 ? 180 : 0 });
+    for (let i = 0; i < 1.2 * 240; i++) world.step(1 / 240);
+    return b;
+  };
+  const r = run(1, -0.04), l = run(-1, 0.04);
+  assert.ok(Math.abs(r.px + l.px) < 1e-6 && Math.abs(r.py - l.py) < 1e-6 && Math.abs(r.pz - l.pz) < 1e-6, `right (${r.px}, ${r.py}) left (${l.px}, ${l.py})`);
+  assert.ok(Math.hypot(r.px + 0.04, r.py + 0.02) > 0.01, 'the flat tip should have run');
+  const w = new World(st), sr = w.spinOf(r), sl = w.spinOf(l);
+  assert.ok(Math.abs(sr - sl) < 1e-6 && sl > 0, `spin right ${sr}, left ${sl}`);
+});
+
+test('a contact found already deep is taken up gently, not at face value', () => {
+  // two level tops whose rims overlap by a sliver in height are set down already 2 mm into each other
+  const world = new World(makePlane(), { rng: () => 0.5 });
+  const a = world.addBey(assembleBey(STOCK.dranSword), { rpm: 6000, x: -0.0232, y: 0, dropMm: 0.2 });
+  const b = world.addBey(assembleBey(STOCK.dranSword), { rpm: 6000, x: 0.0232, y: 0, dropMm: 0.2 });
+  b.pending = false; b.active = true; // set down side by side on purpose
+  let vmax = 0;
+  for (let i = 0; i < 0.3 * 6000; i++) { world.step(1 / 6000); vmax = Math.max(vmax, Math.hypot(a.vx, a.vy), Math.hypot(b.vx, b.vy)); }
+  assert.ok(vmax < 2.5, `thrown apart at ${vmax.toFixed(2)} m/s`);
+  assert.ok(Math.hypot(a.px - b.px, a.py - b.py) > 0.0464, 'they should have come apart');
 });

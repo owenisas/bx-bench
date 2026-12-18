@@ -104,6 +104,40 @@ function rebuildTop(i) {
   rings[i].material.color.copy(c).multiplyScalar(0.62);
 }
 
+// A soft shade on the floor right under each top. The key light's shadow falls to one side; without
+// something directly underneath, a top reads as hovering. It follows the floor's slope, fades as the top
+// lifts off and is left out over the pockets.
+const shadeTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  // a bell-shaped falloff: a straight ramp ends in a visible ring on a plain pale floor
+  for (let k = 0; k <= 16; k++) { const r = k / 16; gr.addColorStop(r, `rgba(0,0,0,${(0.6 * Math.exp(-((r / 0.42) ** 2)) * (1 - r * r) ** 2).toFixed(4)})`); }
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(cv);
+})();
+const shades = [0, 1, 2, 3].map(() => {
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, opacity: 0, toneMapped: false }));
+  m.renderOrder = 1; m.visible = false;
+  return m;
+});
+const _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), SF = {};
+// k: which shade; (x, y, z) the top's centre of mass and (ax, ay, az) its axis, simulator axes
+function groundShade(k, spec, x, y, z, ax, ay, az) {
+  const m = shades[k];
+  const tx = x - ax * spec.zcm, ty = y - ay * spec.zcm, tz = z - az * spec.zcm; // the tip
+  stadium.floor(tx, ty, SF);
+  const gap = tz - SF.h, r = Math.hypot(tx, ty);
+  if (gap < -0.004 || gap > 0.05 || r > stadium.R + 0.004) { m.visible = false; return; }
+  m.visible = true;
+  _n.set(-(SF.hx || 0), 1, SF.hy || 0).normalize();
+  m.quaternion.setFromUnitVectors(_up, _n);
+  m.position.set(tx, SF.h + 0.0005, -ty);
+  const lift = Math.min(1, Math.max(0, gap) / 0.03);
+  m.scale.setScalar(spec.rOut * (3.4 + 1.2 * lift));
+  m.material.opacity = 0.9 * (1 - 0.7 * lift);
+}
+
 // ---------------------------------------------------------------- playback
 const pb = { id: 0, frames: new Float64Array(STRIDE * 2 * REC_HZ * 30), count: 0, n: 2, t: 0, result: null, events: [], cues: [], heardTo: 0, players: 2, aux: [-1, -1], duration: 0, sampled: null, done: false, trailTo: 0 };
 let worker = null;
@@ -729,6 +763,7 @@ function frame() {
   tops[0].visible = true;
   for (let i = 0; i < 2; i++) if (halves[i]) halves[i].body.visible = halves[i].bullet.visible = false;
   trails[1].visible = n === 2 && state.traces; trails[0].visible = state.traces;
+  for (const m of shades) m.visible = false;
 
   if (state.phase === 'setup' || pb.count <= 1) {
     if (!reduceMotion) setupSpin += dt * 2.2;
@@ -738,7 +773,8 @@ function frame() {
       const tilt = (L.tiltDeg * Math.PI) / 180, dir = (L.tiltDirDeg * Math.PI) / 180;
       const ax = Math.sin(tilt) * Math.cos(dir), ay = Math.sin(tilt) * Math.sin(dir), az = Math.cos(tilt);
       const tz = F.h + 0.015;
-      poseBey(tops[i], L.x + ax * spec.zcm, L.y + ay * spec.zcm, tz + az * spec.zcm, ax, ay, az, -setupSpin, 0);
+      poseBey(tops[i], L.x + ax * spec.zcm, L.y + ay * spec.zcm, tz + az * spec.zcm, ax, ay, az, -(spec.spinDir || 1) * setupSpin, 0);
+      groundShade(i, spec, L.x + ax * spec.zcm, L.y + ay * spec.zcm, tz + az * spec.zcm, ax, ay, az);
       const spot = Math.max(0.004, state.variation.enabled === false ? 0.004 : 2 * state.variation.spotMm * 1e-3);
       // the marker follows the curve of the floor
       const rp = rings[i].geometry.attributes.position;
@@ -768,12 +804,14 @@ function frame() {
         if (!(S[8] & 16)) {
           mesh = hv.body; tops[i].visible = false; hv.body.visible = hv.bullet.visible = true;
           poseBey(hv.bullet, S[0], S[1], S[2], S[3], S[4], S[5], S[6], Math.abs(S[7]) * stepRevScale);
+          if (!(S[8] & 3)) groundShade(2 + i, hv.bullet.userData.spec, S[0], S[1], S[2], S[3], S[4], S[5]);
           hb.spin = S[7]; hb.speed = S[9]; hb.x = S[0]; hb.tilt = Math.acos(Math.min(1, Math.max(-1, S[5]))); hb.onRail = !!(S[8] & 4);
           hb.live = !(S[8] & 1); hb.blades = hv.bullet.userData.blades;
         }
       }
       sample(pb.t, i, S);
       poseBey(mesh, S[0], S[1], S[2], S[3], S[4], S[5], S[6], Math.abs(S[7]) * stepRevScale);
+      if (!(S[8] & 2)) groundShade(i, mesh.userData.spec, S[0], S[1], S[2], S[3], S[4], S[5]);
       if (mesh.userData.spec.sprung) { // the sprung ring winds back on a hit and is thrown home again
         let tw = 0;
         for (const e of pb.events) {
@@ -888,6 +926,48 @@ function drawFlashes() {
     }
   }
   for (; k < flashes.length; k++) flashes[k].visible = false;
+  drawSparks();
+}
+
+// Sparks thrown by a hard metal-on-metal hit: short streaks that fly out, arc down and fade. Each is a
+// fixed function of its hit and the time since, so they are the same on every replay and stand still
+// when the battle is paused. How many and how fast follows the strength of the hit.
+const SPARK_HITS = 5, SPARK_N = 22, SPARK_LIFE = 0.2;
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARK_HITS * SPARK_N * 6), 3));
+sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SPARK_HITS * SPARK_N * 6), 3));
+const sparks = new THREE.LineSegments(sparkGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+sparks.frustumCulled = false; sparks.renderOrder = 8;
+stage.scene.add(sparks);
+const frac = (v) => v - Math.floor(v);
+function drawSparks() {
+  const pos = sparkGeo.attributes.position, col = sparkGeo.attributes.color;
+  let n = 0;
+  if (state.phase !== 'setup' && !reduceMotion) {
+    let hits = 0;
+    for (let j = pb.events.length - 1; j >= 0 && hits < SPARK_HITS; j--) {
+      const e = pb.events[j];
+      if (e.type !== 'hit' || e.impulse < 0.02 || e.partA !== 'blade' || e.partB !== 'blade') continue;
+      const age = pb.t - e.t;
+      if (age < 0 || age > SPARK_LIFE) continue;
+      hits++;
+      const count = Math.min(SPARK_N, Math.round(5 + e.impulse * 190)), speed = Math.min(1.5, 0.45 + e.impulse * 10);
+      for (let q = 0; q < count; q++) {
+        // direction, speed and lifetime from a hash of the hit's time and the spark's number
+        const h1 = frac(Math.sin(e.t * 913.7 + q * 12.9898) * 43758.5453), h2 = frac(Math.sin(e.t * 517.3 + q * 78.233) * 24634.6345), h3 = frac(Math.sin(e.t * 271.9 + q * 39.425) * 17431.1271);
+        const life = SPARK_LIFE * (0.45 + 0.55 * h3);
+        if (age > life) continue;
+        const a = h1 * Math.PI * 2, v = speed * (0.35 + 0.65 * h2), vz = 0.25 + 0.9 * h3;
+        const at = (t) => [e.x + Math.cos(a) * v * t * (1 - 0.9 * t / SPARK_LIFE * 0.5), e.z + 0.004 + vz * t - 4.9 * t * t, -(e.y + Math.sin(a) * v * t * (1 - 0.9 * t / SPARK_LIFE * 0.5))];
+        const p1 = at(age), p0 = at(Math.max(0, age - 0.012)), f = 1 - age / life, heat = f * f;
+        pos.setXYZ(2 * n, p0[0], p0[1], p0[2]); pos.setXYZ(2 * n + 1, p1[0], p1[1], p1[2]);
+        col.setXYZ(2 * n, 0.9 * heat, 0.45 * heat, 0.12 * heat); col.setXYZ(2 * n + 1, 1.0 * f, 0.78 * f, 0.42 * f);
+        n++;
+      }
+    }
+  }
+  sparkGeo.setDrawRange(0, 2 * n);
+  if (n) { pos.needsUpdate = true; col.needsUpdate = true; }
 }
 
 // ---------------------------------------------------------------- boot
@@ -905,6 +985,7 @@ function renderAll() {
 }
 onLangChange(renderAll);
 rebuildTop(0); rebuildTop(1);
+for (const m of shades) stage.scene.add(m);
 applyStatic();
 renderDeck(0); renderDeck(1); renderDock(); renderSpread(); renderScore(); bindLive();
 new MutationObserver(bindLive).observe($('#deck0'), { childList: true });

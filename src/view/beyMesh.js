@@ -3,9 +3,9 @@
 //
 // Blades are drawn from top-view product photos baked by
 // tools/modeling/bake_blades.py: a colour map, a height map and a normal map.
-// The blade is a stack of thin layers; each layer shows only where the height
-// map is at least as high as that layer, so the metal ring stands proud of
-// the plastic body and edges fall away in a bevel.
+// The blade's upper side is one relief surface raised from the height map, so
+// the metal ring stands proud of the plastic body, edges fall away in a bevel
+// and the steps between levels are real walls from any angle.
 import * as THREE from 'three';
 import { GEAR } from '../sim/parts.js';
 import { bitProfile, gearOutlinePoints } from './shapes.js';
@@ -22,7 +22,8 @@ export function setTextureQuality(renderer) { anisotropy = Math.min(8, renderer.
 function bladeTextures(id) {
   if (cache.has(id)) return cache.get(id);
   const color = loader.load(`/blades/${id}_c.webp`); color.colorSpace = THREE.SRGBColorSpace; color.anisotropy = anisotropy;
-  const data = loader.load(`/blades/${id}_d.webp`); data.anisotropy = anisotropy;
+  let gotData; const dataImage = new Promise((res) => { gotData = res; });
+  const data = loader.load(`/blades/${id}_d.webp`, (tx) => gotData(tx.image)); data.anisotropy = anisotropy;
   const normal = loader.load(`/blades/${id}_n.webp`); normal.anisotropy = anisotropy;
   // what the spinning blade looks like: each radius smeared into a ring
   const strip = STRIPS[id].strip, cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -36,7 +37,7 @@ function bladeTextures(id) {
     g.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(gg * 255)},${Math.round(bl * 255)},${Math.min(1, cov * 1.15).toFixed(3)})`; g.fill();
   }
   const blurTex = new THREE.CanvasTexture(cv); blurTex.colorSpace = THREE.SRGBColorSpace;
-  const t = { color, data, normal, blurTex };
+  const t = { color, data, normal, blurTex, dataImage };
   cache.set(id, t);
   return t;
 }
@@ -54,7 +55,7 @@ function facePlate(id, radius, y, up, frac = 0) {
   let geo, map = tex;
   if (frac) { geo = new THREE.CircleGeometry(radius * frac, 48); map = cropTex(tex, F.half, frac); } else geo = new THREE.PlaneGeometry(2 * radius * F.half, 2 * radius * F.half);
   geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map, alphaTest: frac ? 0 : 0.5, side: up ? THREE.FrontSide : THREE.BackSide, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 0.9 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map, alphaTest: frac ? 0 : 0.5, alphaToCoverage: !frac, side: up ? THREE.FrontSide : THREE.BackSide, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 0.9 }));
   m.position.y = y;
   return m;
 }
@@ -102,29 +103,83 @@ function extrude(shape, z0, depth, bevel = 0) {
 
 const band = (r0, r1, z0, z1) => new THREE.LatheGeometry([new THREE.Vector2(r0, z0), new THREE.Vector2(r1, z0), new THREE.Vector2(r1, z1), new THREE.Vector2(r0, z1)], 64);
 
-// A part drawn from its baked top view: thin layers cut by the height map,
-// over a plain core so it stays solid when seen from the side.
+// The relief of a blade as geometry: a square grid over the baked top view, each point raised by the
+// height map. In its own units: x and z from -1 to 1 across the picture, y = height (0 to 1) times
+// `aspect` (the part's thickness over half the picture's width), so one uniform scale fits it to the
+// part. `bxSteep` says how far each point's surface leans from level; walls take the part's edge colour
+// there, because a photo taken from above has nothing to show on them.
+const RELIEF_N = Math.min(window.innerWidth, window.innerHeight) < 600 ? 128 : 192;
+const reliefCache = new Map();
+function reliefGeometry(id, aspect, tex) {
+  const key = `${id}:${aspect.toFixed(3)}`;
+  if (!reliefCache.has(key)) reliefCache.set(key, tex.dataImage.then((img) => {
+    const N = RELIEF_N, W = N + 1, cv = document.createElement('canvas'); cv.width = cv.height = W;
+    const c2 = cv.getContext('2d', { willReadFrequently: true }); c2.drawImage(img, 0, 0, W, W);
+    const px = c2.getImageData(0, 0, W, W).data, CUT = 0.06;
+    const h = new Float32Array(W * W);
+    for (let k = 0; k < W * W; k++) h[k] = Math.max(px[4 * k + 1] / 255, CUT * 0.5); // below the cut the surface runs out level, just under it
+    // The baked heights carry the photo's grain. Left in, every wall between two levels comes out ragged;
+    // three light smoothing passes keep the levels and their bevels and drop the grain (the normal map still carries it).
+    for (let pass = 0, tmp = new Float32Array(W * W); pass < 3; pass++) {
+      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+        const jm = Math.max(0, j - 1), jp = Math.min(N, j + 1), im = Math.max(0, i - 1), ip = Math.min(N, i + 1);
+        tmp[j * W + i] = (4 * h[j * W + i] + 2 * (h[j * W + im] + h[j * W + ip] + h[jm * W + i] + h[jp * W + i]) + h[jm * W + im] + h[jm * W + ip] + h[jp * W + im] + h[jp * W + ip]) / 16;
+      }
+      h.set(tmp);
+    }
+    const pos = new Float32Array(W * W * 3), nor = new Float32Array(W * W * 3), uv = new Float32Array(W * W * 2), steep = new Float32Array(W * W);
+    const d = 2 / N, at = (i, j) => h[Math.min(N, Math.max(0, j)) * W + Math.min(N, Math.max(0, i))] * aspect;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const k = j * W + i;
+      pos[3 * k] = i * d - 1; pos[3 * k + 1] = h[k] * aspect; pos[3 * k + 2] = j * d - 1;
+      uv[2 * k] = i / N; uv[2 * k + 1] = 1 - j / N;
+      const nx = -(at(i + 1, j) - at(i - 1, j)) / (2 * d), nz = -(at(i, j + 1) - at(i, j - 1)) / (2 * d), l = Math.hypot(nx, 1, nz);
+      nor[3 * k] = nx / l; nor[3 * k + 1] = 1 / l; nor[3 * k + 2] = nz / l;
+      steep[k] = 1 - 1 / l;
+    }
+    const idx = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const a = j * W + i, b = a + 1, c = a + W, e = c + 1;
+      if (Math.max(h[a], h[b], h[c], h[e]) < CUT * 0.8) continue; // nothing of the part in this cell
+      idx.push(a, c, b, b, c, e);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('bxSteep', new THREE.BufferAttribute(steep, 1));
+    geo.setIndex(idx);
+    geo.userData.shared = true; // one copy serves every top with this blade: disposeBeyMesh leaves it alone
+    return geo;
+  }));
+  return reliefCache.get(key);
+}
+
+// A part drawn from its baked top view: the relief surface on top, over a plain core and an outer
+// wall, so it is solid from the side and from below.
 function photoStack(g, id, radiusMm, z0, t, LAYERS, rCore, outlineMm, ringWall) {
   const tex = bladeTextures(id), half = radiusMm * MM * STRIPS[id].half;
   const plane = new THREE.PlaneGeometry(2 * half, 2 * half);
   plane.rotateX(-Math.PI / 2);
-  const rimPx = STRIPS[id].strip[58], wallCol = new THREE.Color(rimPx[0], rimPx[1], rimPx[2]).multiplyScalar(0.7);
-  const step = (0.9 / (LAYERS - 1)) * 1.7;
-  for (let i = 0; i < LAYERS; i++) {
-    const level = 0.06 + (0.9 * i) / (LAYERS - 1);
-    const m = new THREE.MeshStandardMaterial({ map: tex.color, alphaMap: tex.data, alphaTest: level, metalnessMap: tex.data, metalness: 0.9, roughness: 0.36, normalMap: tex.normal, normalScale: new THREE.Vector2(0.9, 0.9), envMapIntensity: 0.85 });
-    // A layer shows the photo only where it is the top surface. Where taller
-    // material stands above it, it is seen edge-on as part of a wall, and
-    // takes the plain colour of the part's edge if it is metal, or a darker
-    // shade of its own colour if it is plastic.
+  const rimPx = STRIPS[id].strip[58], wallCol = new THREE.Color(rimPx[0], rimPx[1], rimPx[2]).multiplyScalar(0.82);
+  {
+    const m = new THREE.MeshStandardMaterial({ map: tex.color, alphaMap: tex.data, alphaTest: 0.06, alphaToCoverage: true, metalnessMap: tex.data, metalness: 0.9, roughness: 0.3, normalMap: tex.normal, normalScale: new THREE.Vector2(0.38, 0.38), envMapIntensity: 1.25 });
+    // Where the surface is a wall between two levels the photo has nothing to show (it was taken from
+    // above, so one row of its pixels would be smeared down the wall): metal walls take the plain colour
+    // of the part's edge, plastic walls a darker shade of the part's own plastic.
+    const plasticWall = new THREE.Color(STRIPS[id].plastic).multiplyScalar(0.7);
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.bxLevel = { value: level }; sh.uniforms.bxStep = { value: i === LAYERS - 1 ? 9 : step }; sh.uniforms.bxSide = { value: wallCol };
-      sh.fragmentShader = 'uniform float bxLevel;\nuniform float bxStep;\nuniform vec3 bxSide;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n\tvec4 bxD = texture2D( alphaMap, vAlphaMapUv );\n\tif ( bxD.g - bxLevel > bxStep ) diffuseColor.rgb = mix( diffuseColor.rgb * 0.72, bxSide, 0.82 * bxD.b );');
+      sh.uniforms.bxSide = { value: wallCol }; sh.uniforms.bxPlastic = { value: plasticWall };
+      sh.vertexShader = 'attribute float bxSteep;\nvarying float vBxSteep;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBxSteep = bxSteep;');
+      sh.fragmentShader = 'uniform vec3 bxSide;\nuniform vec3 bxPlastic;\nvarying float vBxSteep;\n' + sh.fragmentShader
+        .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n\tfloat bxMetal = smoothstep( 0.35, 0.65, texture2D( alphaMap, vAlphaMapUv ).b );\n\tfloat bxWall = 0.94 * smoothstep( 0.22, 0.55, vBxSteep );\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, mix( bxPlastic, bxSide, bxMetal ), bxWall );')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( metalnessFactor, 0.9 * bxMetal, bxWall );');
     };
-    m.customProgramCacheKey = () => 'bx-blade-layer';
-    const mesh = new THREE.Mesh(plane, m);
-    mesh.position.y = z0 + level * t;
-    mesh.castShadow = i % Math.round(LAYERS / 3) === 0;
+    m.customProgramCacheKey = () => 'bx-blade-relief';
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), m);
+    mesh.position.y = z0; mesh.scale.setScalar(half);
+    mesh.castShadow = true; mesh.visible = false;
+    reliefGeometry(id, t / half, tex).then((geo) => { mesh.geometry = geo; mesh.visible = true; });
     g.add(mesh);
   }
   // the core must stay below the lowest plastic (height 0.52 in the baked maps), or it shows through from above
@@ -156,7 +211,7 @@ function photoStack(g, id, radiusMm, z0, t, LAYERS, rCore, outlineMm, ringWall) 
   // The same picture, dulled, gives that layout; the middle, where the chip art would be, is the plain hub
   // the ratchet seats in.
   const plastic = new THREE.Color(STRIPS[id].plastic).lerp(new THREE.Color('#8b9095'), 0.45);
-  const under = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ side: THREE.BackSide, map: tex.color, color: '#c9c9c9', alphaMap: tex.data, alphaTest: 0.06, metalnessMap: tex.data, metalness: 0.4, roughness: 0.55 }));
+  const under = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ side: THREE.BackSide, map: tex.color, color: '#c9c9c9', alphaMap: tex.data, alphaTest: 0.06, alphaToCoverage: true, metalnessMap: tex.data, metalness: 0.4, roughness: 0.55 }));
   under.position.y = z0 + t * 0.025;
   g.add(under);
   const hubR = radiusMm * MM * 0.46, hubMat = new THREE.MeshStandardMaterial({ color: plastic.clone().multiplyScalar(0.8), roughness: 0.55, metalness: 0.15 });
@@ -320,7 +375,31 @@ function buildBlade(spec, crisp, blur, LAYERS) {
   const haze = new THREE.Mesh(band(o.rMin, o.rMax, z0 + t * 0.3, z0 + t * 0.86), new THREE.MeshStandardMaterial({ color: rimCol, metalness: 0.8, roughness: 0.4, transparent: true, opacity: 0.4, depthWrite: false }));
   side.castShadow = true;
   blur.add(side, haze, disc);
+  // At speed every scratch and facet of the metal is smeared into rings, and rings of polished metal
+  // catch a light as two bright wedges pointing toward it and away from it (the glint on a spinning
+  // coin). It stays put while the top turns under it.
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(half * 0.98, 48), new THREE.MeshBasicMaterial({ map: glintTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.4, toneMapped: false }));
+  glint.rotation.x = -Math.PI / 2; glint.rotation.z = GLINT_TURN; glint.position.y = z0 + t * 0.925; glint.renderOrder = 3;
+  blur.add(glint);
   return g;
+}
+
+// the glint's picture: two soft wedges along the x axis, strongest over the metal ring
+const GLINT_TURN = Math.atan2(-0.56, -0.86); // toward the key light, which stands at (-0.86, 0.56) seen from above (scene.js)
+let glintTex = null;
+function glintTexture() {
+  if (glintTex) return glintTex;
+  const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), im = g.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / n * 2 - 1, y = (j + 0.5) / n * 2 - 1, r = Math.hypot(x, y), a = Math.abs(Math.atan2(y, Math.abs(x)));
+    const wedge = Math.exp(-((a / 0.2) ** 2)), ring = Math.max(0, Math.min(1, (r - 0.42) / 0.25)) * Math.max(0, Math.min(1, (1 - r) / 0.06));
+    const v = Math.round(255 * wedge * ring), k = 4 * (j * n + i);
+    im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = v;
+  }
+  g.putImageData(im, 0, 0);
+  glintTex = new THREE.CanvasTexture(cv);
+  return glintTex;
 }
 
 // The clear middle of a ratchet shows its lock: two curved slots, a raised ring, small pins.
@@ -581,5 +660,5 @@ export function explodeParts(mesh, amount) {
 }
 
 export function disposeBeyMesh(mesh) {
-  mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.dispose) o.material.dispose(); } });
+  mesh.traverse((o) => { if (o.isMesh) { if (!o.geometry.userData.shared) o.geometry.dispose(); if (o.material.dispose) o.material.dispose(); } });
 }
